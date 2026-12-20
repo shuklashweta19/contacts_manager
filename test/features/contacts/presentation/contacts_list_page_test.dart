@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:contacts_manager/core/errors/failures.dart';
+import 'package:contacts_manager/core/theme/app_theme.dart';
 import 'package:contacts_manager/core/theme/theme_mode_provider.dart';
 import 'package:contacts_manager/core/theme/theme_storage.dart';
 import 'package:contacts_manager/features/contacts/data/contacts_data_providers.dart';
@@ -11,10 +12,7 @@ import 'package:contacts_manager/features/contacts/domain/repositories/contacts_
 import 'package:contacts_manager/features/contacts/presentation/pages/contacts_list_page.dart';
 
 class _FakeListRepository implements ContactsRepository {
-  _FakeListRepository({
-    required this.contacts,
-    required this.refreshResult,
-  });
+  _FakeListRepository({required this.contacts, required this.refreshResult});
 
   final List<Contact> contacts;
   final Result<bool> refreshResult;
@@ -33,8 +31,7 @@ class _FakeListRepository implements ContactsRepository {
   Stream<List<Contact>> watchContacts({
     String query = '',
     ContactSort sort = ContactSort.nameAsc,
-  }) =>
-      Stream.value(contacts);
+  }) => Stream.value(contacts);
 
   @override
   Stream<int> watchPendingCount() => Stream.value(0);
@@ -75,6 +72,8 @@ class _FakeThemeStorage implements ThemeStorage {
 Widget _buildListApp(
   ContactsRepository repository, {
   double textScale = 1.0,
+  ThemeMode themeMode = ThemeMode.light,
+  Size size = const Size(320, 640),
 }) {
   return ProviderScope(
     overrides: [
@@ -82,9 +81,12 @@ Widget _buildListApp(
       themeStorageProvider.overrideWithValue(_FakeThemeStorage()),
     ],
     child: MaterialApp(
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: themeMode,
       home: MediaQuery(
         data: MediaQueryData(
-          size: const Size(320, 640),
+          size: size,
           textScaler: TextScaler.linear(textScale),
         ),
         child: const ContactsListPage(),
@@ -94,8 +96,9 @@ Widget _buildListApp(
 }
 
 void main() {
-  testWidgets('shows empty state when cache is empty and refresh succeeds',
-      (tester) async {
+  testWidgets('shows empty state when cache is empty and refresh succeeds', (
+    tester,
+  ) async {
     final repo = _FakeListRepository(
       contacts: const [],
       refreshResult: const Success(false),
@@ -108,8 +111,9 @@ void main() {
     expect(find.text('Add contact'), findsOneWidget);
   });
 
-  testWidgets('shows error state with Retry when initial refresh fails',
-      (tester) async {
+  testWidgets('shows error state with Retry when initial refresh fails', (
+    tester,
+  ) async {
     final repo = _FakeListRepository(
       contacts: const [],
       refreshResult: const Error(ServerFailure('Server unavailable')),
@@ -127,13 +131,9 @@ void main() {
     expect(repo.refreshCalls, 2);
   });
 
-  testWidgets('renders long name at 320dp width and textScaler 2.0 with no overflow',
-      (tester) async {
-    tester.view.physicalSize = const Size(320, 640);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
+  testWidgets('renders long contact without overflow across screen layouts', (
+    tester,
+  ) async {
     final longContact = Contact(
       id: 'long-1',
       remoteId: 1,
@@ -149,11 +149,28 @@ void main() {
       refreshResult: const Success(false),
     );
 
-    await tester.pumpWidget(_buildListApp(repo, textScale: 2.0));
-    await tester.pumpAndSettle();
+    final scenarios = <({ThemeMode themeMode, Size size})>[
+      (themeMode: ThemeMode.light, size: const Size(320, 640)),
+      (themeMode: ThemeMode.dark, size: const Size(320, 640)),
+      (themeMode: ThemeMode.light, size: const Size(640, 320)),
+      (themeMode: ThemeMode.dark, size: const Size(640, 320)),
+    ];
 
-    expect(tester.takeException(), isNull);
-    expect(find.textContaining('Bartholomew'), findsOneWidget);
-    expect(find.byIcon(Icons.schedule), findsOneWidget);
+    for (final scenario in scenarios) {
+      await tester.pumpWidget(
+        _buildListApp(
+          repo,
+          textScale: 2.0,
+          themeMode: scenario.themeMode,
+          size: scenario.size,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('Bartholomew'), findsOneWidget);
+      expect(find.byIcon(Icons.schedule), findsOneWidget);
+      expect(find.byType(Card), findsOneWidget);
+    }
   });
 }

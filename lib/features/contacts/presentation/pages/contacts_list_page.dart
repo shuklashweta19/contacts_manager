@@ -37,10 +37,7 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
   Widget build(BuildContext context) {
     final listState = ref.watch(contactsListControllerProvider);
     final controller = ref.read(contactsListControllerProvider.notifier);
-    final contactsKey = (
-      query: listState.debouncedQuery,
-      sort: listState.sort,
-    );
+    final contactsKey = (query: listState.debouncedQuery, sort: listState.sort);
     final contactsAsync = ref.watch(contactsStreamProvider(contactsKey));
     final pendingCount = ref.watch(pendingCountProvider).value ?? 0;
     final failedCount = ref.watch(failedCountProvider).value ?? 0;
@@ -52,7 +49,7 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
         actions: [
           PopupMenuButton<ContactSort>(
             tooltip: 'Sort contacts',
-            icon: const Icon(Icons.sort),
+            icon: const Icon(Icons.sort, size: 22),
             initialValue: listState.sort,
             onSelected: controller.setSort,
             itemBuilder: (context) => [
@@ -67,16 +64,15 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
           ),
           PopupMenuButton<ThemeMode>(
             tooltip: 'Theme',
-            icon: Icon(
-              switch (themeMode) {
-                ThemeMode.light => Icons.light_mode_outlined,
-                ThemeMode.dark => Icons.dark_mode_outlined,
-                ThemeMode.system => Icons.brightness_auto_outlined,
-              },
-            ),
+            icon: Icon(switch (themeMode) {
+              ThemeMode.light => Icons.light_mode_outlined,
+              ThemeMode.dark => Icons.dark_mode_outlined,
+              ThemeMode.system => Icons.brightness_auto_outlined,
+            }),
             initialValue: themeMode,
-            onSelected: (mode) =>
-                unawaited(ref.read(themeModeProvider.notifier).setThemeMode(mode)),
+            onSelected: (mode) => unawaited(
+              ref.read(themeModeProvider.notifier).setThemeMode(mode),
+            ),
             itemBuilder: (context) => [
               _themeMenuItem(ThemeMode.system, 'System', themeMode),
               _themeMenuItem(ThemeMode.light, 'Light', themeMode),
@@ -236,18 +232,16 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
             if (error is NetworkFailure) {
               return scrollableCenter(
                 ContactsOfflineEmptyView(
-                  onRetry: () => unawaited(
-                    controller.refreshFirstPage(isInitial: true),
-                  ),
+                  onRetry: () =>
+                      unawaited(controller.refreshFirstPage(isInitial: true)),
                 ),
               );
             }
             return scrollableCenter(
               ContactsErrorEmptyView(
                 message: error.message,
-                onRetry: () => unawaited(
-                  controller.refreshFirstPage(isInitial: true),
-                ),
+                onRetry: () =>
+                    unawaited(controller.refreshFirstPage(isInitial: true)),
               ),
             );
           }
@@ -261,7 +255,8 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
           );
         }
 
-        final showFooter = !isSearching &&
+        final showFooter =
+            !isSearching &&
             (listState.isLoadingMore || listState.loadMoreError != null);
         final itemCount = contacts.length + (showFooter ? 1 : 0);
 
@@ -329,10 +324,7 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
 }
 
 class _ContactListTile extends StatelessWidget {
-  const _ContactListTile({
-    required this.contact,
-    required this.onTap,
-  });
+  const _ContactListTile({required this.contact, required this.onTap});
 
   final Contact contact;
   final VoidCallback onTap;
@@ -346,48 +338,42 @@ class _ContactListTile extends StatelessWidget {
     final phone = contact.phone.trim();
     final subtitleLines = <Widget>[
       if (email.isNotEmpty && displayName != email)
-        Text(
-          email,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+        Text(email, maxLines: 1, overflow: TextOverflow.ellipsis),
       if (phone.isNotEmpty)
-        Text(
-          phone,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+        Text(phone, maxLines: 1, overflow: TextOverflow.ellipsis),
     ];
 
-    return ListTile(
-      onTap: onTap,
-      leading: ContactAvatar(
-        firstName: contact.firstName,
-        lastName: contact.lastName,
-        avatarUrl: contact.avatarUrl,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Card(
+        child: ListTile(
+          onTap: onTap,
+          leading: ContactAvatar(
+            firstName: contact.firstName,
+            lastName: contact.lastName,
+            avatarUrl: contact.avatarUrl,
+          ),
+          title: Text(
+            displayName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: subtitleLines.isEmpty
+              ? null
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: subtitleLines,
+                ),
+          trailing: SyncStatusBadge(status: contact.syncStatus),
+        ),
       ),
-      title: Text(
-        displayName,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: subtitleLines.isEmpty
-          ? null
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: subtitleLines,
-            ),
-      trailing: SyncStatusBadge(status: contact.syncStatus),
     );
   }
 }
 
 class _FailedSyncBanner extends StatelessWidget {
-  const _FailedSyncBanner({
-    required this.count,
-    required this.onRetry,
-  });
+  const _FailedSyncBanner({required this.count, required this.onRetry});
 
   final int count;
   final VoidCallback onRetry;
@@ -442,8 +428,7 @@ class _PendingSyncStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final label =
-        count == 1 ? '1 change pending' : '$count changes pending';
+    final label = count == 1 ? '1 change pending' : '$count changes pending';
 
     return Material(
       color: colorScheme.surfaceContainerHighest,
@@ -451,18 +436,13 @@ class _PendingSyncStrip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         child: Row(
           children: [
-            Icon(
-              Icons.schedule,
-              size: 16,
-              color: colorScheme.onSurfaceVariant,
-            ),
+            Icon(Icons.schedule, size: 16, color: colorScheme.onSurfaceVariant),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 label,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: colorScheme.onSurfaceVariant),
               ),
             ),
           ],
@@ -501,10 +481,7 @@ class _RefreshErrorBanner extends StatelessWidget {
                   style: TextStyle(color: colorScheme.onSecondaryContainer),
                 ),
               ),
-              TextButton(
-                onPressed: onRetry,
-                child: const Text('Retry'),
-              ),
+              TextButton(onPressed: onRetry, child: const Text('Retry')),
               IconButton(
                 onPressed: onDismiss,
                 tooltip: 'Dismiss',
