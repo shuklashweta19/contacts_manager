@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:contacts_manager/core/errors/failures.dart';
 import 'package:contacts_manager/features/contacts/domain/entities/contact.dart';
+import 'package:contacts_manager/features/contacts/domain/entities/sync_operation.dart';
 import 'package:contacts_manager/features/contacts/domain/repositories/contacts_repository.dart';
 import 'package:contacts_manager/features/contacts/presentation/pages/contact_form_page.dart';
 import 'package:contacts_manager/features/contacts/presentation/providers/contacts_providers.dart';
@@ -51,14 +52,16 @@ class _FakeContactsRepository implements ContactsRepository {
   Stream<List<Contact>> watchContacts({
     String query = '',
     ContactSort sort = ContactSort.nameAsc,
-  }) =>
-      Stream.value(const []);
+  }) => Stream.value(const []);
 
   @override
   Stream<int> watchFailedCount() => Stream.value(0);
 
   @override
   Stream<int> watchPendingCount() => Stream.value(0);
+
+  @override
+  Stream<List<SyncOperation>> watchSyncOperations() => Stream.value(const []);
 }
 
 Widget _buildTestApp(ContactsRepository repository) {
@@ -77,16 +80,15 @@ Widget _buildTestApp(ContactsRepository repository) {
   );
 
   return ProviderScope(
-    overrides: [
-      contactsActionsProvider.overrideWithValue(repository),
-    ],
+    overrides: [contactsActionsProvider.overrideWithValue(repository)],
     child: MaterialApp.router(routerConfig: router),
   );
 }
 
 void main() {
-  testWidgets('submitting empty form shows required validation errors',
-      (tester) async {
+  testWidgets('submitting empty form shows required validation errors', (
+    tester,
+  ) async {
     final repo = _FakeContactsRepository();
     await tester.pumpWidget(_buildTestApp(repo));
 
@@ -99,8 +101,9 @@ void main() {
     expect(repo.createCalls, 0);
   });
 
-  testWidgets('invalid email and phone show inline validation errors',
-      (tester) async {
+  testWidgets('invalid email and phone show inline validation errors', (
+    tester,
+  ) async {
     final repo = _FakeContactsRepository();
     await tester.pumpWidget(_buildTestApp(repo));
 
@@ -121,41 +124,40 @@ void main() {
     await tester.pump();
 
     expect(find.text('Enter a valid email address.'), findsOneWidget);
-    expect(
-      find.text('Phone number must have 7 to 15 digits.'),
-      findsOneWidget,
-    );
+    expect(find.text('Phone number must have 7 to 15 digits.'), findsOneWidget);
     expect(repo.createCalls, 0);
   });
 
-  testWidgets('valid submit calls createContact once even on rapid double-tap',
-      (tester) async {
-    final completer = Completer<void>();
-    final repo = _FakeContactsRepository(onCreate: () => completer.future);
-    await tester.pumpWidget(_buildTestApp(repo));
+  testWidgets(
+    'valid submit calls createContact once even on rapid double-tap',
+    (tester) async {
+      final completer = Completer<void>();
+      final repo = _FakeContactsRepository(onCreate: () => completer.future);
+      await tester.pumpWidget(_buildTestApp(repo));
 
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'First name *'),
-      'Ada',
-    );
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Email *'),
-      'ada@example.com',
-    );
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Phone *'),
-      '+1 (555) 123-4567',
-    );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'First name *'),
+        'Ada',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Email *'),
+        'ada@example.com',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Phone *'),
+        '+1 (555) 123-4567',
+      );
 
-    final saveButton = find.byType(FilledButton);
-    await tester.tap(saveButton);
-    // Tap again before pumping the async completion.
-    await tester.tap(saveButton, warnIfMissed: false);
-    await tester.pump();
+      final saveButton = find.byType(FilledButton);
+      await tester.tap(saveButton);
+      // Tap again before pumping the async completion.
+      await tester.tap(saveButton, warnIfMissed: false);
+      await tester.pump();
 
-    expect(repo.createCalls, 1);
+      expect(repo.createCalls, 1);
 
-    completer.complete();
-    await tester.pumpAndSettle();
-  });
+      completer.complete();
+      await tester.pumpAndSettle();
+    },
+  );
 }

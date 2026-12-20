@@ -7,6 +7,7 @@ import 'package:contacts_manager/core/errors/failures.dart';
 import 'package:contacts_manager/core/utils/debouncer.dart';
 import 'package:contacts_manager/features/contacts/data/contacts_data_providers.dart';
 import 'package:contacts_manager/features/contacts/domain/entities/contact.dart';
+import 'package:contacts_manager/features/contacts/domain/entities/sync_operation.dart';
 import 'package:contacts_manager/features/contacts/domain/repositories/contacts_repository.dart';
 
 class ContactsListState extends Equatable {
@@ -53,25 +54,27 @@ class ContactsListState extends Equatable {
       isRefreshing: isRefreshing ?? this.isRefreshing,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       hasMore: hasMore ?? this.hasMore,
-      refreshError:
-          clearRefreshError ? null : (refreshError ?? this.refreshError),
-      loadMoreError:
-          clearLoadMoreError ? null : (loadMoreError ?? this.loadMoreError),
+      refreshError: clearRefreshError
+          ? null
+          : (refreshError ?? this.refreshError),
+      loadMoreError: clearLoadMoreError
+          ? null
+          : (loadMoreError ?? this.loadMoreError),
     );
   }
 
   @override
   List<Object?> get props => [
-        rawQuery,
-        debouncedQuery,
-        sort,
-        isInitialLoading,
-        isRefreshing,
-        isLoadingMore,
-        hasMore,
-        refreshError,
-        loadMoreError,
-      ];
+    rawQuery,
+    debouncedQuery,
+    sort,
+    isInitialLoading,
+    isRefreshing,
+    isLoadingMore,
+    hasMore,
+    refreshError,
+    loadMoreError,
+  ];
 }
 
 class ContactsListController extends Notifier<ContactsListState> {
@@ -150,10 +153,7 @@ class ContactsListController extends Notifier<ContactsListState> {
     }
     if (!state.hasMore) return;
 
-    state = state.copyWith(
-      isLoadingMore: true,
-      clearLoadMoreError: true,
-    );
+    state = state.copyWith(isLoadingMore: true, clearLoadMoreError: true);
 
     final result = await _repository.loadNextPage();
     if (_isDisposed) return;
@@ -166,10 +166,7 @@ class ContactsListController extends Notifier<ContactsListState> {
           clearLoadMoreError: true,
         );
       case Error<bool>(:final failure):
-        state = state.copyWith(
-          isLoadingMore: false,
-          loadMoreError: failure,
-        );
+        state = state.copyWith(isLoadingMore: false, loadMoreError: failure);
     }
   }
 
@@ -184,29 +181,28 @@ class ContactsListController extends Notifier<ContactsListState> {
 
 final contactsListControllerProvider =
     NotifierProvider<ContactsListController, ContactsListState>(
-  ContactsListController.new,
-);
+      ContactsListController.new,
+    );
 
 typedef ContactsQueryKey = ({String query, ContactSort sort});
 
 /// Keyed by debounced query and sort: when either changes, Riverpod cancels
 /// the previous stream subscription so stale emissions never overwrite newer ones.
-final contactsStreamProvider =
-    StreamProvider.autoDispose.family<List<Contact>, ContactsQueryKey>(
-  (ref, key) {
+final contactsStreamProvider = StreamProvider.autoDispose
+    .family<List<Contact>, ContactsQueryKey>((ref, key) {
+      return ref
+          .watch(contactsRepositoryProvider)
+          .watchContacts(query: key.query, sort: key.sort);
+    });
+
+final contactByIdProvider = StreamProvider.autoDispose.family<Contact?, String>(
+  (ref, id) {
     return ref
         .watch(contactsRepositoryProvider)
-        .watchContacts(query: key.query, sort: key.sort);
+        .watchContacts()
+        .map((contacts) => contacts.where((c) => c.id == id).firstOrNull);
   },
 );
-
-final contactByIdProvider =
-    StreamProvider.autoDispose.family<Contact?, String>((ref, id) {
-  return ref
-      .watch(contactsRepositoryProvider)
-      .watchContacts()
-      .map((contacts) => contacts.where((c) => c.id == id).firstOrNull);
-});
 
 final pendingCountProvider = StreamProvider<int>((ref) {
   return ref.watch(contactsRepositoryProvider).watchPendingCount();
@@ -214,6 +210,10 @@ final pendingCountProvider = StreamProvider<int>((ref) {
 
 final failedCountProvider = StreamProvider<int>((ref) {
   return ref.watch(contactsRepositoryProvider).watchFailedCount();
+});
+
+final syncOperationsProvider = StreamProvider<List<SyncOperation>>((ref) {
+  return ref.watch(contactsRepositoryProvider).watchSyncOperations();
 });
 
 /// Presentation-facing handle to repository mutations so pages/widgets do not

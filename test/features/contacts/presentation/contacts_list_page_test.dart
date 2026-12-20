@@ -10,6 +10,7 @@ import 'package:contacts_manager/core/theme/theme_mode_provider.dart';
 import 'package:contacts_manager/core/theme/theme_storage.dart';
 import 'package:contacts_manager/features/contacts/data/contacts_data_providers.dart';
 import 'package:contacts_manager/features/contacts/domain/entities/contact.dart';
+import 'package:contacts_manager/features/contacts/domain/entities/sync_operation.dart';
 import 'package:contacts_manager/features/contacts/domain/repositories/contacts_repository.dart';
 import 'package:contacts_manager/features/contacts/presentation/pages/contacts_list_page.dart';
 import 'package:contacts_manager/features/contacts/presentation/widgets/contact_avatar.dart';
@@ -68,6 +69,9 @@ class _FakeListRepository implements ContactsRepository {
 
   @override
   Future<void> retryFailedSync() async {}
+
+  @override
+  Stream<List<SyncOperation>> watchSyncOperations() => Stream.value(const []);
 }
 
 class _FakeThemeStorage implements ThemeStorage {

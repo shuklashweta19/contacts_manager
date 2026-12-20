@@ -48,6 +48,11 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
       appBar: AppBar(
         title: const Text('Contacts'),
         actions: [
+          IconButton(
+            onPressed: () => context.push('/sync'),
+            tooltip: 'Sync activity',
+            icon: const Icon(Icons.sync),
+          ),
           PopupMenuButton<ContactSort>(
             tooltip: 'Sort contacts',
             icon: const Icon(Icons.sort, size: 22),
@@ -94,10 +99,14 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
             if (failedCount > 0)
               _FailedSyncBanner(
                 count: failedCount,
+                onTap: () => context.push('/sync'),
                 onRetry: () => unawaited(controller.retryFailedSync()),
               ),
             if (pendingCount > 0 && failedCount == 0)
-              _PendingSyncStrip(count: pendingCount),
+              _PendingSyncStrip(
+                count: pendingCount,
+                onTap: () => context.push('/sync'),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: TextField(
@@ -457,9 +466,14 @@ class _ContactRowEntry extends _ContactListEntry {
 }
 
 class _FailedSyncBanner extends StatelessWidget {
-  const _FailedSyncBanner({required this.count, required this.onRetry});
+  const _FailedSyncBanner({
+    required this.count,
+    required this.onTap,
+    required this.onRetry,
+  });
 
   final int count;
+  final VoidCallback onTap;
   final VoidCallback onRetry;
 
   @override
@@ -471,33 +485,36 @@ class _FailedSyncBanner extends StatelessWidget {
 
     return Material(
       color: colorScheme.errorContainer,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Row(
-          children: [
-            Icon(
-              Icons.error_outline,
-              color: colorScheme.onErrorContainer,
-              size: 20,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(color: colorScheme.onErrorContainer),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            children: [
+              Icon(
+                Icons.error_outline,
+                color: colorScheme.onErrorContainer,
+                size: 20,
               ),
-            ),
-            TextButton(
-              onPressed: onRetry,
-              child: Text(
-                'Retry',
-                style: TextStyle(
-                  color: colorScheme.onErrorContainer,
-                  fontWeight: FontWeight.w600,
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(color: colorScheme.onErrorContainer),
                 ),
               ),
-            ),
-          ],
+              TextButton(
+                onPressed: onRetry,
+                child: Text(
+                  'Retry',
+                  style: TextStyle(
+                    color: colorScheme.onErrorContainer,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -505,9 +522,10 @@ class _FailedSyncBanner extends StatelessWidget {
 }
 
 class _PendingSyncStrip extends StatelessWidget {
-  const _PendingSyncStrip({required this.count});
+  const _PendingSyncStrip({required this.count, required this.onTap});
 
   final int count;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -516,24 +534,27 @@ class _PendingSyncStrip extends StatelessWidget {
 
     return Material(
       color: colorScheme.tertiaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        child: Row(
-          children: [
-            Icon(
-              Icons.schedule,
-              size: 16,
-              color: colorScheme.onTertiaryContainer,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                label,
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: colorScheme.onTertiaryContainer),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          child: Row(
+            children: [
+              Icon(
+                Icons.schedule,
+                size: 16,
+                color: colorScheme.onTertiaryContainer,
               ),
-            ),
-          ],
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: colorScheme.onTertiaryContainer),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

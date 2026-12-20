@@ -12,6 +12,7 @@ import 'package:contacts_manager/features/contacts/data/datasources/local/tables
 import 'package:contacts_manager/features/contacts/data/datasources/remote/contacts_remote_datasource.dart';
 import 'package:contacts_manager/features/contacts/data/models/contact_dto.dart';
 import 'package:contacts_manager/features/contacts/domain/entities/contact.dart';
+import 'package:contacts_manager/features/contacts/domain/entities/sync_operation.dart';
 import 'package:contacts_manager/features/contacts/domain/repositories/contacts_repository.dart';
 
 class ContactsRepositoryImpl implements ContactsRepository {
@@ -24,13 +25,13 @@ class ContactsRepositoryImpl implements ContactsRepository {
     Uuid? uuid,
     DateTime Function()? clock,
     this.pageSize = 20,
-  })  : _db = database,
-        _contactsDao = database.contactsDao,
-        _outboxDao = database.syncOutboxDao,
-        _remote = remoteDataSource,
-        _connectivity = connectivityService,
-        _uuid = uuid ?? const Uuid(),
-        _clock = clock ?? DateTime.now;
+  }) : _db = database,
+       _contactsDao = database.contactsDao,
+       _outboxDao = database.syncOutboxDao,
+       _remote = remoteDataSource,
+       _connectivity = connectivityService,
+       _uuid = uuid ?? const Uuid(),
+       _clock = clock ?? DateTime.now;
 
   final AppDatabase _db;
   final ContactsDao _contactsDao;
@@ -107,8 +108,9 @@ class ContactsRepositoryImpl implements ContactsRepository {
   }) async {
     final now = _clock();
     final localId = _uuid.v4();
-    final trimmedAvatar =
-        (avatarUrl != null && avatarUrl.trim().isNotEmpty) ? avatarUrl.trim() : null;
+    final trimmedAvatar = (avatarUrl != null && avatarUrl.trim().isNotEmpty)
+        ? avatarUrl.trim()
+        : null;
 
     final payload = ContactDto(
       firstName: firstName.trim(),
@@ -150,8 +152,8 @@ class ContactsRepositoryImpl implements ContactsRepository {
     final now = _clock();
     final trimmedAvatar =
         (contact.avatarUrl != null && contact.avatarUrl!.trim().isNotEmpty)
-            ? contact.avatarUrl!.trim()
-            : null;
+        ? contact.avatarUrl!.trim()
+        : null;
 
     var shouldSync = false;
 
@@ -238,8 +240,9 @@ class ContactsRepositoryImpl implements ContactsRepository {
 
     await _db.transaction(() async {
       final existingOps = await _outboxDao.getForContact(id);
-      final hasPendingDelete =
-          existingOps.any((op) => op.opType == SyncOpType.delete);
+      final hasPendingDelete = existingOps.any(
+        (op) => op.opType == SyncOpType.delete,
+      );
       if (hasPendingDelete) {
         // Duplicate delete is a no-op.
         return;
@@ -250,8 +253,9 @@ class ContactsRepositoryImpl implements ContactsRepository {
 
       await _contactsDao.deleteById(id);
 
-      final hasPendingCreate =
-          existingOps.any((op) => op.opType == SyncOpType.create);
+      final hasPendingCreate = existingOps.any(
+        (op) => op.opType == SyncOpType.create,
+      );
       if (hasPendingCreate) {
         // Create + delete before sync cancels out: remove local row and op,
         // and send nothing to the server.
@@ -300,6 +304,37 @@ class ContactsRepositoryImpl implements ContactsRepository {
   @override
   Stream<int> watchFailedCount() {
     return _outboxDao.watchFailedCount();
+  }
+
+  @override
+  Stream<List<SyncOperation>> watchSyncOperations() {
+    return _outboxDao.watchAllWithContacts().map(
+      (entries) => entries
+          .map((entry) {
+            final (row, contact) = entry;
+            return SyncOperation(
+              id: row.id,
+              type: switch (row.opType) {
+                SyncOpType.create => SyncOperationType.create,
+                SyncOpType.update => SyncOperationType.update,
+                SyncOpType.delete => SyncOperationType.delete,
+              },
+              contactName: contact == null
+                  ? null
+                  : contact.firstName.trim().isEmpty &&
+                        contact.lastName.trim().isEmpty
+                  ? '(No name)'
+                  : [
+                      contact.firstName.trim(),
+                      contact.lastName.trim(),
+                    ].where((part) => part.isNotEmpty).join(' '),
+              attempts: row.attempts,
+              nextRetryAt: row.nextRetryAt,
+              lastError: row.lastError,
+            );
+          })
+          .toList(growable: false),
+    );
   }
 
   @override

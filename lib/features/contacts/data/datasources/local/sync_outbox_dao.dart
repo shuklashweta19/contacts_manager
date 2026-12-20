@@ -5,7 +5,7 @@ import 'package:contacts_manager/features/contacts/data/datasources/local/tables
 
 part 'sync_outbox_dao.g.dart';
 
-@DriftAccessor(tables: [SyncOutbox])
+@DriftAccessor(tables: [SyncOutbox, Contacts])
 class SyncOutboxDao extends DatabaseAccessor<AppDatabase>
     with _$SyncOutboxDaoMixin {
   SyncOutboxDao(super.db);
@@ -15,14 +15,29 @@ class SyncOutboxDao extends DatabaseAccessor<AppDatabase>
   }
 
   Future<SyncOutboxRow?> getById(String id) {
-    return (select(syncOutbox)..where((tbl) => tbl.id.equals(id)))
-        .getSingleOrNull();
+    return (select(
+      syncOutbox,
+    )..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
   }
 
   Future<List<SyncOutboxRow>> getAllOrdered() {
-    return (select(syncOutbox)
-          ..orderBy([(tbl) => OrderingTerm.asc(tbl.createdAt)]))
-        .get();
+    return (select(
+      syncOutbox,
+    )..orderBy([(tbl) => OrderingTerm.asc(tbl.createdAt)])).get();
+  }
+
+  Stream<List<(SyncOutboxRow, ContactRow?)>> watchAllWithContacts() {
+    final query = select(syncOutbox).join([
+      leftOuterJoin(contacts, contacts.id.equalsExp(syncOutbox.contactLocalId)),
+    ])..orderBy([OrderingTerm.asc(syncOutbox.createdAt)]);
+
+    return query.watch().map(
+      (rows) => rows
+          .map(
+            (row) => (row.readTable(syncOutbox), row.readTableOrNull(contacts)),
+          )
+          .toList(growable: false),
+    );
   }
 
   Future<List<SyncOutboxRow>> getDueOps(DateTime now) {
@@ -59,9 +74,9 @@ class SyncOutboxDao extends DatabaseAccessor<AppDatabase>
   }
 
   Future<int> deleteForContact(String contactLocalId) {
-    return (delete(syncOutbox)
-          ..where((tbl) => tbl.contactLocalId.equals(contactLocalId)))
-        .go();
+    return (delete(
+      syncOutbox,
+    )..where((tbl) => tbl.contactLocalId.equals(contactLocalId))).go();
   }
 
   Stream<int> watchCount() {

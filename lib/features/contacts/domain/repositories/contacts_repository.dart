@@ -1,5 +1,6 @@
 import 'package:contacts_manager/core/errors/failures.dart';
 import 'package:contacts_manager/features/contacts/domain/entities/contact.dart';
+import 'package:contacts_manager/features/contacts/domain/entities/sync_operation.dart';
 
 abstract interface class ContactsRepository {
   Stream<List<Contact>> watchContacts({
@@ -32,6 +33,8 @@ abstract interface class ContactsRepository {
   Stream<int> watchPendingCount();
 
   Stream<int> watchFailedCount();
+
+  Stream<List<SyncOperation>> watchSyncOperations();
 
   Future<void> retryFailedSync();
 }
