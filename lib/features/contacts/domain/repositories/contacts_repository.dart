@@ -27,4 +27,6 @@ abstract interface class ContactsRepository {
   Future<Contact?> getById(String id);
 
   Stream<int> watchPendingCount();
+
+  Stream<int> watchFailedCount();
 }

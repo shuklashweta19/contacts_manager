@@ -19,6 +19,7 @@ class ContactsRepositoryImpl implements ContactsRepository {
     required AppDatabase database,
     required ContactsRemoteDataSource remoteDataSource,
     required ConnectivityService connectivityService,
+    this._onMutation,
     Uuid? uuid,
     DateTime Function()? clock,
     this.pageSize = 20,
@@ -35,6 +36,7 @@ class ContactsRepositoryImpl implements ContactsRepository {
   final SyncOutboxDao _outboxDao;
   final ContactsRemoteDataSource _remote;
   final ConnectivityService _connectivity;
+  final void Function()? _onMutation;
   final Uuid _uuid;
   final DateTime Function() _clock;
   final int pageSize;
@@ -135,7 +137,7 @@ class ContactsRepositoryImpl implements ContactsRepository {
       );
     });
 
-    // TODO(phase-3): trigger sync engine flush when online.
+    _onMutation?.call();
   }
 
   @override
@@ -146,16 +148,22 @@ class ContactsRepositoryImpl implements ContactsRepository {
             ? contact.avatarUrl!.trim()
             : null;
 
-    final payload = ContactDto(
-      remoteId: contact.remoteId,
-      firstName: contact.firstName.trim(),
-      lastName: contact.lastName.trim(),
-      email: contact.email.trim(),
-      phone: contact.phone.trim(),
-      avatarUrl: trimmedAvatar,
-    ).toJson();
+    var shouldSync = false;
 
     await _db.transaction(() async {
+      final existing = await _contactsDao.getById(contact.id);
+      if (existing == null) return;
+
+      final payload = ContactDto(
+        remoteId: existing.remoteId ?? contact.remoteId,
+        firstName: contact.firstName.trim(),
+        lastName: contact.lastName.trim(),
+        email: contact.email.trim(),
+        phone: contact.phone.trim(),
+        avatarUrl: trimmedAvatar,
+      ).toJson();
+      final encodedPayload = jsonEncode(payload);
+
       await _contactsDao.updateContact(
         contact.id,
         ContactsCompanion(
@@ -168,47 +176,108 @@ class ContactsRepositoryImpl implements ContactsRepository {
           updatedAt: Value(now),
         ),
       );
-      // TODO(phase-3): coalesce with any pending create op for this contact.
-      await _outboxDao.enqueue(
-        SyncOutboxCompanion.insert(
-          id: _uuid.v4(),
-          contactLocalId: contact.id,
-          opType: SyncOpType.update,
-          payload: jsonEncode(payload),
-          createdAt: now,
-        ),
-      );
+
+      final existingOps = await _outboxDao.getForContact(contact.id);
+      final pendingCreate = existingOps
+          .where((op) => op.opType == SyncOpType.create)
+          .firstOrNull;
+      final pendingUpdate = existingOps
+          .where((op) => op.opType == SyncOpType.update)
+          .firstOrNull;
+
+      if (pendingCreate != null) {
+        // Coalesce create + edit into a single create op (keep original createdAt).
+        await _outboxDao.updateOp(
+          pendingCreate.id,
+          SyncOutboxCompanion(
+            payload: Value(encodedPayload),
+            attempts: const Value(0),
+            nextRetryAt: const Value(null),
+            lastError: const Value(null),
+          ),
+        );
+      } else if (pendingUpdate != null) {
+        // Coalesce edit + edit into a single update op (latest payload wins).
+        await _outboxDao.updateOp(
+          pendingUpdate.id,
+          SyncOutboxCompanion(
+            payload: Value(encodedPayload),
+            attempts: const Value(0),
+            nextRetryAt: const Value(null),
+            lastError: const Value(null),
+          ),
+        );
+      } else {
+        await _outboxDao.enqueue(
+          SyncOutboxCompanion.insert(
+            id: _uuid.v4(),
+            contactLocalId: contact.id,
+            opType: SyncOpType.update,
+            payload: encodedPayload,
+            createdAt: now,
+          ),
+        );
+      }
+      shouldSync = true;
     });
 
-    // TODO(phase-3): trigger sync engine flush when online.
+    if (shouldSync) {
+      _onMutation?.call();
+    }
   }
 
   @override
   Future<void> deleteContact(String id) async {
     final now = _clock();
+    var shouldSync = false;
 
     await _db.transaction(() async {
+      final existingOps = await _outboxDao.getForContact(id);
+      final hasPendingDelete =
+          existingOps.any((op) => op.opType == SyncOpType.delete);
+      if (hasPendingDelete) {
+        // Duplicate delete is a no-op.
+        return;
+      }
+
       final existing = await _contactsDao.getById(id);
       if (existing == null) return;
 
       await _contactsDao.deleteById(id);
 
-      // TODO(phase-3): cancel pending create op without enqueuing delete,
-      // and collapse pending edit ops for synced records into one delete op.
-      await _outboxDao.enqueue(
-        SyncOutboxCompanion.insert(
-          id: _uuid.v4(),
-          contactLocalId: id,
-          opType: SyncOpType.delete,
-          payload: jsonEncode(<String, dynamic>{
-            if (existing.remoteId != null) 'remoteId': existing.remoteId,
-          }),
-          createdAt: now,
-        ),
-      );
+      final hasPendingCreate =
+          existingOps.any((op) => op.opType == SyncOpType.create);
+      if (hasPendingCreate) {
+        // Create + delete before sync cancels out: remove local row and op,
+        // and send nothing to the server.
+        await _outboxDao.deleteForContact(id);
+        return;
+      }
+
+      // Edit + delete (or delete of a synced record) collapses to a single delete op.
+      if (existingOps.isNotEmpty) {
+        await _outboxDao.deleteForContact(id);
+      }
+
+      if (existing.remoteId != null) {
+        await _outboxDao.enqueue(
+          SyncOutboxCompanion.insert(
+            id: _uuid.v4(),
+            contactLocalId: id,
+            opType: SyncOpType.delete,
+            payload: jsonEncode(<String, dynamic>{
+              'remoteId': existing.remoteId,
+            }),
+            createdAt: now,
+          ),
+        );
+        shouldSync = true;
+      }
     });
 
-    // TODO(phase-3): trigger sync engine flush when online.
+    if (shouldSync) {
+      _onMutation?.call();
+    }
   }
 
   @override
@@ -221,6 +290,11 @@ class ContactsRepositoryImpl implements ContactsRepository {
   @override
   Stream<int> watchPendingCount() {
     return _outboxDao.watchCount();
+  }
+
+  @override
+  Stream<int> watchFailedCount() {
+    return _outboxDao.watchFailedCount();
   }
 
   Contact _mapRowToContact(ContactRow row) {

@@ -31,6 +31,13 @@ class SyncOutboxDao extends DatabaseAccessor<AppDatabase>
         .get();
   }
 
+  Future<List<SyncOutboxRow>> getFailedOps({int maxAttempts = 5}) {
+    return (select(syncOutbox)
+          ..where((tbl) => tbl.attempts.isBiggerOrEqualValue(maxAttempts))
+          ..orderBy([(tbl) => OrderingTerm.asc(tbl.createdAt)]))
+        .get();
+  }
+
   Future<List<SyncOutboxRow>> getForContact(String contactLocalId) {
     return (select(syncOutbox)
           ..where((tbl) => tbl.contactLocalId.equals(contactLocalId))
@@ -55,6 +62,14 @@ class SyncOutboxDao extends DatabaseAccessor<AppDatabase>
   Stream<int> watchCount() {
     final countExp = syncOutbox.id.count();
     final query = selectOnly(syncOutbox)..addColumns([countExp]);
+    return query.watchSingle().map((row) => row.read(countExp) ?? 0);
+  }
+
+  Stream<int> watchFailedCount({int maxAttempts = 5}) {
+    final countExp = syncOutbox.id.count();
+    final query = selectOnly(syncOutbox)
+      ..addColumns([countExp])
+      ..where(syncOutbox.attempts.isBiggerOrEqualValue(maxAttempts));
     return query.watchSingle().map((row) => row.read(countExp) ?? 0);
   }
 }
