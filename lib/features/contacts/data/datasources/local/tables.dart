@@ -17,6 +17,7 @@ class Contacts extends Table {
   TextColumn get email => text()();
   TextColumn get phone => text()();
   TextColumn get avatarUrl => text().nullable()();
+  BoolColumn get isFavorite => boolean().withDefault(const Constant(false))();
   TextColumn get syncStatus => textEnum<SyncStatus>()();
   DateTimeColumn get updatedAt => dateTime()();
 

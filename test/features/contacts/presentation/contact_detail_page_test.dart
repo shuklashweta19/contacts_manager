@@ -98,4 +98,20 @@ void main() {
     expect(emptyValueTiles, hasLength(2));
     expect(emptyValueTiles.every((tile) => tile.onTap == null), isTrue);
   });
+
+  testWidgets('favorite action calls the local favorite repository method', (
+    tester,
+  ) async {
+    final repository = _MockContactsRepository();
+    when(() => repository.setFavorite('contact-1', true))
+        .thenAnswer((_) async {});
+
+    await tester.pumpWidget(_buildPage(_contact(), repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Add to favorites'));
+    await tester.pump();
+
+    verify(() => repository.setFavorite('contact-1', true)).called(1);
+  });
 }

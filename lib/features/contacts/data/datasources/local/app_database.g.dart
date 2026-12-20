@@ -80,6 +80,21 @@ class $ContactsTable extends Contacts
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _isFavoriteMeta = const VerificationMeta(
+    'isFavorite',
+  );
+  @override
+  late final GeneratedColumn<bool> isFavorite = GeneratedColumn<bool>(
+    'is_favorite',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_favorite" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   late final GeneratedColumnWithTypeConverter<SyncStatus, String> syncStatus =
       GeneratedColumn<String>(
@@ -109,6 +124,7 @@ class $ContactsTable extends Contacts
     email,
     phone,
     avatarUrl,
+    isFavorite,
     syncStatus,
     updatedAt,
   ];
@@ -173,6 +189,12 @@ class $ContactsTable extends Contacts
         avatarUrl.isAcceptableOrUnknown(data['avatar_url']!, _avatarUrlMeta),
       );
     }
+    if (data.containsKey('is_favorite')) {
+      context.handle(
+        _isFavoriteMeta,
+        isFavorite.isAcceptableOrUnknown(data['is_favorite']!, _isFavoriteMeta),
+      );
+    }
     if (data.containsKey('updated_at')) {
       context.handle(
         _updatedAtMeta,
@@ -218,6 +240,10 @@ class $ContactsTable extends Contacts
         DriftSqlType.string,
         data['${effectivePrefix}avatar_url'],
       ),
+      isFavorite: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_favorite'],
+      )!,
       syncStatus: $ContactsTable.$convertersyncStatus.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.string,
@@ -248,6 +274,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
   final String email;
   final String phone;
   final String? avatarUrl;
+  final bool isFavorite;
   final SyncStatus syncStatus;
   final DateTime updatedAt;
   const ContactRow({
@@ -258,6 +285,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
     required this.email,
     required this.phone,
     this.avatarUrl,
+    required this.isFavorite,
     required this.syncStatus,
     required this.updatedAt,
   });
@@ -275,6 +303,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
     if (!nullToAbsent || avatarUrl != null) {
       map['avatar_url'] = Variable<String>(avatarUrl);
     }
+    map['is_favorite'] = Variable<bool>(isFavorite);
     {
       map['sync_status'] = Variable<String>(
         $ContactsTable.$convertersyncStatus.toSql(syncStatus),
@@ -297,6 +326,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
       avatarUrl: avatarUrl == null && nullToAbsent
           ? const Value.absent()
           : Value(avatarUrl),
+      isFavorite: Value(isFavorite),
       syncStatus: Value(syncStatus),
       updatedAt: Value(updatedAt),
     );
@@ -315,6 +345,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
       email: serializer.fromJson<String>(json['email']),
       phone: serializer.fromJson<String>(json['phone']),
       avatarUrl: serializer.fromJson<String?>(json['avatarUrl']),
+      isFavorite: serializer.fromJson<bool>(json['isFavorite']),
       syncStatus: $ContactsTable.$convertersyncStatus.fromJson(
         serializer.fromJson<String>(json['syncStatus']),
       ),
@@ -332,6 +363,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
       'email': serializer.toJson<String>(email),
       'phone': serializer.toJson<String>(phone),
       'avatarUrl': serializer.toJson<String?>(avatarUrl),
+      'isFavorite': serializer.toJson<bool>(isFavorite),
       'syncStatus': serializer.toJson<String>(
         $ContactsTable.$convertersyncStatus.toJson(syncStatus),
       ),
@@ -347,6 +379,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
     String? email,
     String? phone,
     Value<String?> avatarUrl = const Value.absent(),
+    bool? isFavorite,
     SyncStatus? syncStatus,
     DateTime? updatedAt,
   }) => ContactRow(
@@ -357,6 +390,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
     email: email ?? this.email,
     phone: phone ?? this.phone,
     avatarUrl: avatarUrl.present ? avatarUrl.value : this.avatarUrl,
+    isFavorite: isFavorite ?? this.isFavorite,
     syncStatus: syncStatus ?? this.syncStatus,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -369,6 +403,9 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
       email: data.email.present ? data.email.value : this.email,
       phone: data.phone.present ? data.phone.value : this.phone,
       avatarUrl: data.avatarUrl.present ? data.avatarUrl.value : this.avatarUrl,
+      isFavorite: data.isFavorite.present
+          ? data.isFavorite.value
+          : this.isFavorite,
       syncStatus: data.syncStatus.present
           ? data.syncStatus.value
           : this.syncStatus,
@@ -386,6 +423,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
           ..write('email: $email, ')
           ..write('phone: $phone, ')
           ..write('avatarUrl: $avatarUrl, ')
+          ..write('isFavorite: $isFavorite, ')
           ..write('syncStatus: $syncStatus, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -401,6 +439,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
     email,
     phone,
     avatarUrl,
+    isFavorite,
     syncStatus,
     updatedAt,
   );
@@ -415,6 +454,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
           other.email == this.email &&
           other.phone == this.phone &&
           other.avatarUrl == this.avatarUrl &&
+          other.isFavorite == this.isFavorite &&
           other.syncStatus == this.syncStatus &&
           other.updatedAt == this.updatedAt);
 }
@@ -427,6 +467,7 @@ class ContactsCompanion extends UpdateCompanion<ContactRow> {
   final Value<String> email;
   final Value<String> phone;
   final Value<String?> avatarUrl;
+  final Value<bool> isFavorite;
   final Value<SyncStatus> syncStatus;
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
@@ -438,6 +479,7 @@ class ContactsCompanion extends UpdateCompanion<ContactRow> {
     this.email = const Value.absent(),
     this.phone = const Value.absent(),
     this.avatarUrl = const Value.absent(),
+    this.isFavorite = const Value.absent(),
     this.syncStatus = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -450,6 +492,7 @@ class ContactsCompanion extends UpdateCompanion<ContactRow> {
     required String email,
     required String phone,
     this.avatarUrl = const Value.absent(),
+    this.isFavorite = const Value.absent(),
     required SyncStatus syncStatus,
     required DateTime updatedAt,
     this.rowid = const Value.absent(),
@@ -468,6 +511,7 @@ class ContactsCompanion extends UpdateCompanion<ContactRow> {
     Expression<String>? email,
     Expression<String>? phone,
     Expression<String>? avatarUrl,
+    Expression<bool>? isFavorite,
     Expression<String>? syncStatus,
     Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
@@ -480,6 +524,7 @@ class ContactsCompanion extends UpdateCompanion<ContactRow> {
       if (email != null) 'email': email,
       if (phone != null) 'phone': phone,
       if (avatarUrl != null) 'avatar_url': avatarUrl,
+      if (isFavorite != null) 'is_favorite': isFavorite,
       if (syncStatus != null) 'sync_status': syncStatus,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
@@ -494,6 +539,7 @@ class ContactsCompanion extends UpdateCompanion<ContactRow> {
     Value<String>? email,
     Value<String>? phone,
     Value<String?>? avatarUrl,
+    Value<bool>? isFavorite,
     Value<SyncStatus>? syncStatus,
     Value<DateTime>? updatedAt,
     Value<int>? rowid,
@@ -506,6 +552,7 @@ class ContactsCompanion extends UpdateCompanion<ContactRow> {
       email: email ?? this.email,
       phone: phone ?? this.phone,
       avatarUrl: avatarUrl ?? this.avatarUrl,
+      isFavorite: isFavorite ?? this.isFavorite,
       syncStatus: syncStatus ?? this.syncStatus,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
@@ -536,6 +583,9 @@ class ContactsCompanion extends UpdateCompanion<ContactRow> {
     if (avatarUrl.present) {
       map['avatar_url'] = Variable<String>(avatarUrl.value);
     }
+    if (isFavorite.present) {
+      map['is_favorite'] = Variable<bool>(isFavorite.value);
+    }
     if (syncStatus.present) {
       map['sync_status'] = Variable<String>(
         $ContactsTable.$convertersyncStatus.toSql(syncStatus.value),
@@ -560,6 +610,7 @@ class ContactsCompanion extends UpdateCompanion<ContactRow> {
           ..write('email: $email, ')
           ..write('phone: $phone, ')
           ..write('avatarUrl: $avatarUrl, ')
+          ..write('isFavorite: $isFavorite, ')
           ..write('syncStatus: $syncStatus, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
@@ -1118,6 +1169,7 @@ typedef $$ContactsTableCreateCompanionBuilder =
       required String email,
       required String phone,
       Value<String?> avatarUrl,
+      Value<bool> isFavorite,
       required SyncStatus syncStatus,
       required DateTime updatedAt,
       Value<int> rowid,
@@ -1131,6 +1183,7 @@ typedef $$ContactsTableUpdateCompanionBuilder =
       Value<String> email,
       Value<String> phone,
       Value<String?> avatarUrl,
+      Value<bool> isFavorite,
       Value<SyncStatus> syncStatus,
       Value<DateTime> updatedAt,
       Value<int> rowid,
@@ -1177,6 +1230,11 @@ class $$ContactsTableFilterComposer
 
   ColumnFilters<String> get avatarUrl => $composableBuilder(
     column: $table.avatarUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isFavorite => $composableBuilder(
+    column: $table.isFavorite,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1236,6 +1294,11 @@ class $$ContactsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get isFavorite => $composableBuilder(
+    column: $table.isFavorite,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get syncStatus => $composableBuilder(
     column: $table.syncStatus,
     builder: (column) => ColumnOrderings(column),
@@ -1276,6 +1339,11 @@ class $$ContactsTableAnnotationComposer
 
   GeneratedColumn<String> get avatarUrl =>
       $composableBuilder(column: $table.avatarUrl, builder: (column) => column);
+
+  GeneratedColumn<bool> get isFavorite => $composableBuilder(
+    column: $table.isFavorite,
+    builder: (column) => column,
+  );
 
   GeneratedColumnWithTypeConverter<SyncStatus, String> get syncStatus =>
       $composableBuilder(
@@ -1325,6 +1393,7 @@ class $$ContactsTableTableManager
                 Value<String> email = const Value.absent(),
                 Value<String> phone = const Value.absent(),
                 Value<String?> avatarUrl = const Value.absent(),
+                Value<bool> isFavorite = const Value.absent(),
                 Value<SyncStatus> syncStatus = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -1336,6 +1405,7 @@ class $$ContactsTableTableManager
                 email: email,
                 phone: phone,
                 avatarUrl: avatarUrl,
+                isFavorite: isFavorite,
                 syncStatus: syncStatus,
                 updatedAt: updatedAt,
                 rowid: rowid,
@@ -1349,6 +1419,7 @@ class $$ContactsTableTableManager
                 required String email,
                 required String phone,
                 Value<String?> avatarUrl = const Value.absent(),
+                Value<bool> isFavorite = const Value.absent(),
                 required SyncStatus syncStatus,
                 required DateTime updatedAt,
                 Value<int> rowid = const Value.absent(),
@@ -1360,6 +1431,7 @@ class $$ContactsTableTableManager
                 email: email,
                 phone: phone,
                 avatarUrl: avatarUrl,
+                isFavorite: isFavorite,
                 syncStatus: syncStatus,
                 updatedAt: updatedAt,
                 rowid: rowid,

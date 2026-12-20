@@ -150,10 +150,12 @@ class ContactsEmptyView extends StatelessWidget {
   const ContactsEmptyView({
     super.key,
     required this.isSearching,
+    this.isFavoritesOnly = false,
     required this.onAction,
   });
 
   final bool isSearching;
+  final bool isFavoritesOnly;
   final VoidCallback onAction;
 
   @override
@@ -161,29 +163,42 @@ class ContactsEmptyView extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     return _CenteredStateContainer(
       illustration: _LayeredIllustration(
-        icon: isSearching ? Icons.search_off_rounded : Icons.contacts_rounded,
-        badgeIcon: isSearching ? Icons.filter_list_off : Icons.add,
+        icon: isSearching
+            ? Icons.search_off_rounded
+            : isFavoritesOnly
+            ? Icons.star_outline
+            : Icons.contacts_rounded,
+        badgeIcon: isSearching || isFavoritesOnly
+            ? Icons.filter_list_off
+            : Icons.add,
         outerColor: colorScheme.primaryContainer.withValues(alpha: 0.45),
         innerColor: colorScheme.primaryContainer,
         iconColor: colorScheme.onPrimaryContainer,
         badgeColor: colorScheme.primary,
         badgeIconColor: colorScheme.onPrimary,
       ),
-      title: isSearching ? 'No matching contacts' : 'No contacts yet',
+      title: isSearching
+          ? 'No matching contacts'
+          : isFavoritesOnly
+          ? 'No favorite contacts yet'
+          : 'No contacts yet',
       message: isSearching
           ? 'Try a different name or email address.'
+          : isFavoritesOnly
+          ? 'Mark a contact as a favorite to see it here.'
           : 'Add your first contact or pull down to refresh.',
-      actionLabel: isSearching ? 'Clear search' : 'Add contact',
+      actionLabel: isSearching
+          ? 'Clear search'
+          : isFavoritesOnly
+          ? 'Show all contacts'
+          : 'Add contact',
       onAction: onAction,
     );
   }
 }
 
 class ContactsOfflineEmptyView extends StatelessWidget {
-  const ContactsOfflineEmptyView({
-    super.key,
-    required this.onRetry,
-  });
+  const ContactsOfflineEmptyView({super.key, required this.onRetry});
 
   final VoidCallback onRetry;
 
@@ -348,10 +363,7 @@ class _CenteredStateContainer extends StatelessWidget {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 20),
-              FilledButton.tonal(
-                onPressed: onAction,
-                child: Text(actionLabel),
-              ),
+              FilledButton.tonal(onPressed: onAction, child: Text(actionLabel)),
             ],
           ),
         ),

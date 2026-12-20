@@ -14,36 +14,44 @@ class ContactsDao extends DatabaseAccessor<AppDatabase>
   Stream<List<ContactRow>> watchContacts({
     String query = '',
     ContactSort sort = ContactSort.nameAsc,
+    bool favoritesOnly = false,
   }) {
     final trimmed = query.trim();
     final selectQuery = select(contacts)
-      ..orderBy(
-        switch (sort) {
-          ContactSort.nameAsc => [
-              (tbl) => OrderingTerm.asc(tbl.firstName.lower()),
-              (tbl) => OrderingTerm.asc(tbl.lastName.lower()),
-              (tbl) => OrderingTerm.asc(tbl.id),
-            ],
-          ContactSort.nameDesc => [
-              (tbl) => OrderingTerm.desc(tbl.firstName.lower()),
-              (tbl) => OrderingTerm.desc(tbl.lastName.lower()),
-              (tbl) => OrderingTerm.asc(tbl.id),
-            ],
-          ContactSort.recentlyAdded => [
-              (tbl) => OrderingTerm.desc(tbl.updatedAt),
-              (tbl) => OrderingTerm.asc(tbl.id),
-            ],
-        },
-      );
+      ..orderBy(switch (sort) {
+        ContactSort.nameAsc => [
+          (tbl) => OrderingTerm.asc(tbl.firstName.lower()),
+          (tbl) => OrderingTerm.asc(tbl.lastName.lower()),
+          (tbl) => OrderingTerm.asc(tbl.id),
+        ],
+        ContactSort.nameDesc => [
+          (tbl) => OrderingTerm.desc(tbl.firstName.lower()),
+          (tbl) => OrderingTerm.desc(tbl.lastName.lower()),
+          (tbl) => OrderingTerm.asc(tbl.id),
+        ],
+        ContactSort.recentlyAdded => [
+          (tbl) => OrderingTerm.desc(tbl.updatedAt),
+          (tbl) => OrderingTerm.asc(tbl.id),
+        ],
+      });
 
-    if (trimmed.isNotEmpty) {
-      final pattern = '%$trimmed%';
+    if (trimmed.isNotEmpty || favoritesOnly) {
       selectQuery.where((tbl) {
-        final fullName = tbl.firstName + const Constant(' ') + tbl.lastName;
-        return tbl.firstName.like(pattern) |
-            tbl.lastName.like(pattern) |
-            fullName.like(pattern) |
-            tbl.email.like(pattern);
+        Expression<bool>? filter;
+        if (favoritesOnly) {
+          filter = tbl.isFavorite.equals(true);
+        }
+        if (trimmed.isNotEmpty) {
+          final pattern = '%$trimmed%';
+          final fullName = tbl.firstName + const Constant(' ') + tbl.lastName;
+          final search =
+              tbl.firstName.like(pattern) |
+              tbl.lastName.like(pattern) |
+              fullName.like(pattern) |
+              tbl.email.like(pattern);
+          filter = filter == null ? search : filter & search;
+        }
+        return filter!;
       });
     }
 
@@ -51,8 +59,9 @@ class ContactsDao extends DatabaseAccessor<AppDatabase>
   }
 
   Future<ContactRow?> getById(String id) {
-    return (select(contacts)..where((tbl) => tbl.id.equals(id)))
-        .getSingleOrNull();
+    return (select(
+      contacts,
+    )..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
   }
 
   Future<ContactRow?> getByRemoteId(int remoteId) {
@@ -89,9 +98,13 @@ class ContactsDao extends DatabaseAccessor<AppDatabase>
             continue;
           }
 
-          await (update(contacts)..where((tbl) => tbl.id.equals(existing.id)))
-              .write(
-            row.copyWith(id: Value(existing.id)),
+          await (update(
+            contacts,
+          )..where((tbl) => tbl.id.equals(existing.id))).write(
+            row.copyWith(
+              id: Value(existing.id),
+              isFavorite: Value(existing.isFavorite),
+            ),
           );
         } else {
           await into(contacts).insert(row);
@@ -106,6 +119,12 @@ class ContactsDao extends DatabaseAccessor<AppDatabase>
 
   Future<void> updateContact(String id, ContactsCompanion entry) {
     return (update(contacts)..where((tbl) => tbl.id.equals(id))).write(entry);
+  }
+
+  Future<void> setFavorite(String id, bool isFavorite) {
+    return (update(contacts)..where((tbl) => tbl.id.equals(id))).write(
+      ContactsCompanion(isFavorite: Value(isFavorite)),
+    );
   }
 
   Future<int> deleteById(String id) {

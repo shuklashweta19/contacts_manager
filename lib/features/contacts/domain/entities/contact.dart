@@ -13,6 +13,7 @@ class Contact extends Equatable {
     required this.email,
     required this.phone,
     this.avatarUrl,
+    this.isFavorite = false,
     required this.syncStatus,
     required this.updatedAt,
   });
@@ -24,6 +25,7 @@ class Contact extends Equatable {
   final String email;
   final String phone;
   final String? avatarUrl;
+  final bool isFavorite;
   final SyncStatus syncStatus;
   final DateTime updatedAt;
 
@@ -44,6 +46,7 @@ class Contact extends Equatable {
     String? email,
     String? phone,
     String? avatarUrl,
+    bool? isFavorite,
     bool clearAvatarUrl = false,
     SyncStatus? syncStatus,
     DateTime? updatedAt,
@@ -56,6 +59,7 @@ class Contact extends Equatable {
       email: email ?? this.email,
       phone: phone ?? this.phone,
       avatarUrl: clearAvatarUrl ? null : (avatarUrl ?? this.avatarUrl),
+      isFavorite: isFavorite ?? this.isFavorite,
       syncStatus: syncStatus ?? this.syncStatus,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -63,14 +67,15 @@ class Contact extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        remoteId,
-        firstName,
-        lastName,
-        email,
-        phone,
-        avatarUrl,
-        syncStatus,
-        updatedAt,
-      ];
+    id,
+    remoteId,
+    firstName,
+    lastName,
+    email,
+    phone,
+    avatarUrl,
+    isFavorite,
+    syncStatus,
+    updatedAt,
+  ];
 }

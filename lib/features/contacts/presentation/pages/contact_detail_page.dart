@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
@@ -132,6 +134,23 @@ class ContactDetailPage extends ConsumerWidget {
           appBar: AppBar(
             title: const Text('Contact'),
             actions: [
+              IconButton(
+                onPressed: () => unawaited(
+                  ref
+                      .read(contactsActionsProvider)
+                      .setFavorite(contact.id, !contact.isFavorite),
+                ),
+                tooltip: contact.isFavorite
+                    ? 'Remove from favorites'
+                    : 'Add to favorites',
+                style: contact.isFavorite
+                    ? IconButton.styleFrom(
+                        backgroundColor: theme.colorScheme.tertiary,
+                        foregroundColor: theme.colorScheme.onTertiary,
+                      )
+                    : null,
+                icon: Icon(contact.isFavorite ? Icons.star : Icons.star_border),
+              ),
               IconButton(
                 onPressed: () => context.push('/contact/${contact.id}/edit'),
                 tooltip: 'Edit contact',

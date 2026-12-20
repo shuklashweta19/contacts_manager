@@ -6,6 +6,7 @@ abstract interface class ContactsRepository {
   Stream<List<Contact>> watchContacts({
     String query = '',
     ContactSort sort = ContactSort.nameAsc,
+    bool favoritesOnly = false,
   });
 
   /// Fetches page 1 from the server and upserts into the local DB.
@@ -25,6 +26,8 @@ abstract interface class ContactsRepository {
   });
 
   Future<void> updateContact(Contact contact);
+
+  Future<void> setFavorite(String id, bool isFavorite);
 
   Future<void> deleteContact(String id);
 

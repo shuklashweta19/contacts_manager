@@ -41,7 +41,19 @@ class _FakeListRepository implements ContactsRepository {
   Stream<List<Contact>> watchContacts({
     String query = '',
     ContactSort sort = ContactSort.nameAsc,
-  }) => contactsStream ?? Stream.value(contacts);
+    bool favoritesOnly = false,
+  }) {
+    final trimmedQuery = query.trim().toLowerCase();
+    return contactsStream ??
+        Stream.value(
+          contacts.where((contact) {
+            if (favoritesOnly && !contact.isFavorite) return false;
+            if (trimmedQuery.isEmpty) return true;
+            return contact.fullName.toLowerCase().contains(trimmedQuery) ||
+                contact.email.toLowerCase().contains(trimmedQuery);
+          }).toList(),
+        );
+  }
 
   @override
   Stream<int> watchPendingCount() => Stream.value(0);
@@ -69,6 +81,9 @@ class _FakeListRepository implements ContactsRepository {
 
   @override
   Future<void> retryFailedSync() async {}
+
+  @override
+  Future<void> setFavorite(String id, bool isFavorite) async {}
 
   @override
   Stream<List<SyncOperation>> watchSyncOperations() => Stream.value(const []);
@@ -165,6 +180,35 @@ void main() {
       expect(find.byKey(const ValueKey('contact-section-#')), findsNothing);
     },
   );
+
+  testWidgets('favorites-only filter combines with search', (tester) async {
+    final repository = _FakeListRepository(
+      contacts: [
+        _contact('favorite-ada', 'Ada Favorite', isFavorite: true),
+        _contact('regular-ada', 'Ada Regular'),
+        _contact('favorite-bob', 'Bob Favorite', isFavorite: true),
+      ],
+      refreshResult: const Success(false),
+    );
+
+    await tester.pumpWidget(_buildListApp(repository));
+    await tester.pumpAndSettle();
+    expect(find.text('Ada Favorite'), findsOneWidget);
+    expect(find.text('Ada Regular'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilterChip, 'Favorites only'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ada Favorite'), findsOneWidget);
+    expect(find.text('Bob Favorite'), findsOneWidget);
+    expect(find.text('Ada Regular'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'Ada');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.text('Ada Favorite'), findsOneWidget);
+    expect(find.text('Bob Favorite'), findsNothing);
+    expect(find.text('Ada Regular'), findsNothing);
+  });
 
   testWidgets('shows empty state when cache is empty and refresh succeeds', (
     tester,
@@ -263,12 +307,14 @@ void main() {
   });
 }
 
-Contact _contact(String id, String firstName) => Contact(
-  id: id,
-  firstName: firstName,
-  lastName: '',
-  email: '$id@example.com',
-  phone: '',
-  syncStatus: SyncStatus.synced,
-  updatedAt: DateTime(2026, 1, 1),
-);
+Contact _contact(String id, String firstName, {bool isFavorite = false}) =>
+    Contact(
+      id: id,
+      firstName: firstName,
+      lastName: '',
+      email: '$id@example.com',
+      phone: '',
+      isFavorite: isFavorite,
+      syncStatus: SyncStatus.synced,
+      updatedAt: DateTime(2026, 1, 1),
+    );

@@ -133,6 +133,109 @@ void main() {
     },
   );
 
+  test('refreshFirstPage preserves a contact favorite flag', () async {
+    await db.contactsDao.insertContact(
+      ContactsCompanion.insert(
+        id: 'favorite-local',
+        remoteId: const Value(11),
+        firstName: 'Local Name',
+        lastName: 'Before Refresh',
+        email: 'favorite@example.com',
+        phone: '5550101',
+        isFavorite: const Value(true),
+        syncStatus: SyncStatus.synced,
+        updatedAt: now,
+      ),
+    );
+    when(() => remote.fetchPage(limit: 2, skip: 0)).thenAnswer(
+      (_) async => Success(
+        makePage(
+          users: [sampleDto(11, firstName: 'Server Name')],
+          total: 1,
+          skip: 0,
+        ),
+      ),
+    );
+
+    await repository.refreshFirstPage();
+    final refreshed = await db.contactsDao.getById('favorite-local');
+
+    expect(refreshed!.firstName, 'Server Name');
+    expect(refreshed.isFavorite, isTrue);
+  });
+
+  test(
+    'setFavorite changes only local state and creates no outbox operation',
+    () async {
+      await db.contactsDao.insertContact(
+        ContactsCompanion.insert(
+          id: 'local-favorite',
+          firstName: 'Local',
+          lastName: 'Contact',
+          email: 'local@example.com',
+          phone: '5550101',
+          syncStatus: SyncStatus.synced,
+          updatedAt: now,
+        ),
+      );
+
+      await repository.setFavorite('local-favorite', true);
+      final contact = await db.contactsDao.getById('local-favorite');
+
+      expect(contact!.isFavorite, isTrue);
+      expect(contact.syncStatus, SyncStatus.synced);
+      expect(await db.syncOutboxDao.getAllOrdered(), isEmpty);
+    },
+  );
+
+  test('favorites-only filtering combines with search and sort', () async {
+    await db.contactsDao.insertContact(
+      ContactsCompanion.insert(
+        id: 'fav-ada',
+        firstName: 'Ada',
+        lastName: 'Favorite',
+        email: 'ada@example.com',
+        phone: '',
+        isFavorite: const Value(true),
+        syncStatus: SyncStatus.synced,
+        updatedAt: now,
+      ),
+    );
+    await db.contactsDao.insertContact(
+      ContactsCompanion.insert(
+        id: 'not-fav-ada',
+        firstName: 'Ada',
+        lastName: 'Other',
+        email: 'other@example.com',
+        phone: '',
+        syncStatus: SyncStatus.synced,
+        updatedAt: now,
+      ),
+    );
+    await db.contactsDao.insertContact(
+      ContactsCompanion.insert(
+        id: 'fav-bob',
+        firstName: 'Bob',
+        lastName: 'Favorite',
+        email: 'bob@example.com',
+        phone: '',
+        isFavorite: const Value(true),
+        syncStatus: SyncStatus.synced,
+        updatedAt: now,
+      ),
+    );
+
+    final result = await repository
+        .watchContacts(
+          query: 'example.com',
+          sort: ContactSort.nameDesc,
+          favoritesOnly: true,
+        )
+        .first;
+
+    expect(result.map((contact) => contact.id), ['fav-bob', 'fav-ada']);
+  });
+
   test(
     'refreshFirstPage failure keeps existing cache and returns Error',
     () async {

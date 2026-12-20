@@ -46,12 +46,16 @@ class _FakeContactsRepository implements ContactsRepository {
   Future<void> retryFailedSync() async {}
 
   @override
+  Future<void> setFavorite(String id, bool isFavorite) async {}
+
+  @override
   Future<void> updateContact(Contact contact) async {}
 
   @override
   Stream<List<Contact>> watchContacts({
     String query = '',
     ContactSort sort = ContactSort.nameAsc,
+    bool favoritesOnly = false,
   }) => Stream.value(const []);
 
   @override

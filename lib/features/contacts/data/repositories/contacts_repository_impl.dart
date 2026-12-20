@@ -48,10 +48,16 @@ class ContactsRepositoryImpl implements ContactsRepository {
   Stream<List<Contact>> watchContacts({
     String query = '',
     ContactSort sort = ContactSort.nameAsc,
+    bool favoritesOnly = false,
   }) {
     return _contactsDao
-        .watchContacts(query: query, sort: sort)
+        .watchContacts(query: query, sort: sort, favoritesOnly: favoritesOnly)
         .map((rows) => rows.map(_mapRowToContact).toList(growable: false));
+  }
+
+  @override
+  Future<void> setFavorite(String id, bool isFavorite) {
+    return _contactsDao.setFavorite(id, isFavorite);
   }
 
   @override
@@ -351,6 +357,7 @@ class ContactsRepositoryImpl implements ContactsRepository {
       email: row.email,
       phone: row.phone,
       avatarUrl: row.avatarUrl,
+      isFavorite: row.isFavorite,
       syncStatus: row.syncStatus,
       updatedAt: row.updatedAt,
     );

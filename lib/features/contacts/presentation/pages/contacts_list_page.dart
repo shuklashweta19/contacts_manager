@@ -38,7 +38,11 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
   Widget build(BuildContext context) {
     final listState = ref.watch(contactsListControllerProvider);
     final controller = ref.read(contactsListControllerProvider.notifier);
-    final contactsKey = (query: listState.debouncedQuery, sort: listState.sort);
+    final contactsKey = (
+      query: listState.debouncedQuery,
+      sort: listState.sort,
+      favoritesOnly: listState.favoritesOnly,
+    );
     final contactsAsync = ref.watch(contactsStreamProvider(contactsKey));
     final pendingCount = ref.watch(pendingCountProvider).value ?? 0;
     final failedCount = ref.watch(failedCountProvider).value ?? 0;
@@ -123,6 +127,18 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
                           icon: const Icon(Icons.clear),
                         )
                       : null,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FilterChip(
+                  avatar: const Icon(Icons.star_outline, size: 18),
+                  label: const Text('Favorites only'),
+                  selected: listState.favoritesOnly,
+                  onSelected: controller.setFavoritesOnly,
                 ),
               ),
             ),
@@ -229,6 +245,7 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
             contactsStreamProvider((
               query: listState.debouncedQuery,
               sort: listState.sort,
+              favoritesOnly: listState.favoritesOnly,
             )),
           ),
         ),
@@ -259,8 +276,11 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
           return scrollableCenter(
             ContactsEmptyView(
               isSearching: isSearching,
+              isFavoritesOnly: listState.favoritesOnly,
               onAction: isSearching
                   ? _clearSearch
+                  : listState.favoritesOnly
+                  ? () => controller.setFavoritesOnly(false)
                   : () => context.push('/contact/new'),
             ),
           );
@@ -268,6 +288,7 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
 
         final showFooter =
             !isSearching &&
+            !listState.favoritesOnly &&
             (listState.isLoadingMore || listState.loadMoreError != null);
         final showHeaders =
             !isSearching &&
@@ -284,6 +305,7 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
         return NotificationListener<ScrollNotification>(
           onNotification: (notification) {
             if (!isSearching &&
+                !listState.favoritesOnly &&
                 notification.metrics.maxScrollExtent > 0 &&
                 notification.metrics.pixels >=
                     notification.metrics.maxScrollExtent - 200) {
@@ -400,7 +422,28 @@ class _ContactListTile extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: subtitleLines,
                 ),
-          trailing: SyncStatusBadge(status: contact.syncStatus),
+          trailing:
+              contact.isFavorite || contact.syncStatus != SyncStatus.synced
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (contact.isFavorite)
+                      Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.tertiary,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.star,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.onTertiary,
+                        ),
+                      ),
+                    SyncStatusBadge(status: contact.syncStatus),
+                  ],
+                )
+              : null,
         ),
       ),
     );

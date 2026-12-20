@@ -15,6 +15,7 @@ class ContactsListState extends Equatable {
     this.rawQuery = '',
     this.debouncedQuery = '',
     this.sort = ContactSort.nameAsc,
+    this.favoritesOnly = false,
     this.isInitialLoading = true,
     this.isRefreshing = false,
     this.isLoadingMore = false,
@@ -26,6 +27,7 @@ class ContactsListState extends Equatable {
   final String rawQuery;
   final String debouncedQuery;
   final ContactSort sort;
+  final bool favoritesOnly;
   final bool isInitialLoading;
   final bool isRefreshing;
   final bool isLoadingMore;
@@ -37,6 +39,7 @@ class ContactsListState extends Equatable {
     String? rawQuery,
     String? debouncedQuery,
     ContactSort? sort,
+    bool? favoritesOnly,
     bool? isInitialLoading,
     bool? isRefreshing,
     bool? isLoadingMore,
@@ -50,6 +53,7 @@ class ContactsListState extends Equatable {
       rawQuery: rawQuery ?? this.rawQuery,
       debouncedQuery: debouncedQuery ?? this.debouncedQuery,
       sort: sort ?? this.sort,
+      favoritesOnly: favoritesOnly ?? this.favoritesOnly,
       isInitialLoading: isInitialLoading ?? this.isInitialLoading,
       isRefreshing: isRefreshing ?? this.isRefreshing,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
@@ -68,6 +72,7 @@ class ContactsListState extends Equatable {
     rawQuery,
     debouncedQuery,
     sort,
+    favoritesOnly,
     isInitialLoading,
     isRefreshing,
     isLoadingMore,
@@ -115,6 +120,11 @@ class ContactsListController extends Notifier<ContactsListState> {
     state = state.copyWith(sort: sort);
   }
 
+  void setFavoritesOnly(bool favoritesOnly) {
+    if (state.favoritesOnly == favoritesOnly) return;
+    state = state.copyWith(favoritesOnly: favoritesOnly);
+  }
+
   Future<void> refreshFirstPage({bool isInitial = false}) async {
     if (_isDisposed || state.isRefreshing) return;
 
@@ -148,6 +158,7 @@ class ContactsListController extends Notifier<ContactsListState> {
   Future<void> loadNextPage() async {
     if (_isDisposed) return;
     if (state.debouncedQuery.isNotEmpty) return;
+    if (state.favoritesOnly) return;
     if (state.isInitialLoading || state.isRefreshing || state.isLoadingMore) {
       return;
     }
@@ -184,7 +195,11 @@ final contactsListControllerProvider =
       ContactsListController.new,
     );
 
-typedef ContactsQueryKey = ({String query, ContactSort sort});
+typedef ContactsQueryKey = ({
+  String query,
+  ContactSort sort,
+  bool favoritesOnly,
+});
 
 /// Keyed by debounced query and sort: when either changes, Riverpod cancels
 /// the previous stream subscription so stale emissions never overwrite newer ones.
@@ -192,7 +207,11 @@ final contactsStreamProvider = StreamProvider.autoDispose
     .family<List<Contact>, ContactsQueryKey>((ref, key) {
       return ref
           .watch(contactsRepositoryProvider)
-          .watchContacts(query: key.query, sort: key.sort);
+          .watchContacts(
+            query: key.query,
+            sort: key.sort,
+            favoritesOnly: key.favoritesOnly,
+          );
     });
 
 final contactByIdProvider = StreamProvider.autoDispose.family<Contact?, String>(
