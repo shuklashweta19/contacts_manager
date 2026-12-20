@@ -20,6 +20,7 @@ class ContactsRepositoryImpl implements ContactsRepository {
     required ContactsRemoteDataSource remoteDataSource,
     required ConnectivityService connectivityService,
     this._onMutation,
+    this._onRetryFailed,
     Uuid? uuid,
     DateTime Function()? clock,
     this.pageSize = 20,
@@ -37,6 +38,7 @@ class ContactsRepositoryImpl implements ContactsRepository {
   final ContactsRemoteDataSource _remote;
   final ConnectivityService _connectivity;
   final void Function()? _onMutation;
+  final Future<void> Function()? _onRetryFailed;
   final Uuid _uuid;
   final DateTime Function() _clock;
   final int pageSize;
@@ -295,6 +297,11 @@ class ContactsRepositoryImpl implements ContactsRepository {
   @override
   Stream<int> watchFailedCount() {
     return _outboxDao.watchFailedCount();
+  }
+
+  @override
+  Future<void> retryFailedSync() async {
+    await _onRetryFailed?.call();
   }
 
   Contact _mapRowToContact(ContactRow row) {

@@ -1,0 +1,429 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import 'package:contacts_manager/core/errors/failures.dart';
+import 'package:contacts_manager/features/contacts/domain/entities/contact.dart';
+import 'package:contacts_manager/features/contacts/presentation/providers/contacts_providers.dart';
+import 'package:contacts_manager/features/contacts/presentation/widgets/contact_avatar.dart';
+import 'package:contacts_manager/features/contacts/presentation/widgets/contacts_state_views.dart';
+import 'package:contacts_manager/features/contacts/presentation/widgets/sync_status_badge.dart';
+
+class ContactsListPage extends ConsumerStatefulWidget {
+  const ContactsListPage({super.key});
+
+  @override
+  ConsumerState<ContactsListPage> createState() => _ContactsListPageState();
+}
+
+class _ContactsListPageState extends ConsumerState<ContactsListPage> {
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    ref.read(contactsListControllerProvider.notifier).clearSearch();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final listState = ref.watch(contactsListControllerProvider);
+    final controller = ref.read(contactsListControllerProvider.notifier);
+    final contactsAsync = ref.watch(
+      contactsStreamProvider(listState.debouncedQuery),
+    );
+    final pendingCount = ref.watch(pendingCountProvider).value ?? 0;
+    final failedCount = ref.watch(failedCountProvider).value ?? 0;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Contacts'),
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => context.push('/contact/new'),
+        tooltip: 'Add contact',
+        child: const Icon(Icons.person_add),
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            if (failedCount > 0)
+              _FailedSyncBanner(
+                count: failedCount,
+                onRetry: () => unawaited(controller.retryFailedSync()),
+              ),
+            if (pendingCount > 0 && failedCount == 0)
+              _PendingSyncStrip(count: pendingCount),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: TextField(
+                controller: _searchController,
+                onChanged: controller.onSearchChanged,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Search name or email',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: listState.rawQuery.isNotEmpty
+                      ? IconButton(
+                          onPressed: _clearSearch,
+                          tooltip: 'Clear search',
+                          icon: const Icon(Icons.clear),
+                        )
+                      : null,
+                ),
+              ),
+            ),
+            if (listState.refreshError != null &&
+                (contactsAsync.value?.isNotEmpty ?? false))
+              _RefreshErrorBanner(
+                failure: listState.refreshError!,
+                onRetry: () => unawaited(controller.refreshFirstPage()),
+                onDismiss: controller.dismissRefreshError,
+              ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: controller.refreshFirstPage,
+                child: _buildBody(
+                  context: context,
+                  listState: listState,
+                  controller: controller,
+                  contactsAsync: contactsAsync,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBody({
+    required BuildContext context,
+    required ContactsListState listState,
+    required ContactsListController controller,
+    required AsyncValue<List<Contact>> contactsAsync,
+  }) {
+    final isSearching = listState.debouncedQuery.isNotEmpty;
+
+    Widget scrollableCenter(Widget child) {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          return SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: child,
+            ),
+          );
+        },
+      );
+    }
+
+    return contactsAsync.when(
+      loading: () => scrollableCenter(const ContactsLoadingView()),
+      error: (error, _) => scrollableCenter(
+        ContactsErrorEmptyView(
+          message: 'Could not read local contacts database.',
+          onRetry: () => ref.invalidate(
+            contactsStreamProvider(listState.debouncedQuery),
+          ),
+        ),
+      ),
+      data: (contacts) {
+        if (contacts.isEmpty) {
+          if (listState.isInitialLoading && !isSearching) {
+            return scrollableCenter(const ContactsLoadingView());
+          }
+          if (!isSearching && listState.refreshError != null) {
+            final error = listState.refreshError!;
+            if (error is NetworkFailure) {
+              return scrollableCenter(
+                ContactsOfflineEmptyView(
+                  onRetry: () => unawaited(
+                    controller.refreshFirstPage(isInitial: true),
+                  ),
+                ),
+              );
+            }
+            return scrollableCenter(
+              ContactsErrorEmptyView(
+                message: error.message,
+                onRetry: () => unawaited(
+                  controller.refreshFirstPage(isInitial: true),
+                ),
+              ),
+            );
+          }
+          return scrollableCenter(
+            ContactsEmptyView(
+              isSearching: isSearching,
+              onAction: isSearching
+                  ? _clearSearch
+                  : () => context.push('/contact/new'),
+            ),
+          );
+        }
+
+        final showFooter = !isSearching &&
+            (listState.isLoadingMore || listState.loadMoreError != null);
+        final itemCount = contacts.length + (showFooter ? 1 : 0);
+
+        return NotificationListener<ScrollNotification>(
+          onNotification: (notification) {
+            if (!isSearching &&
+                notification.metrics.maxScrollExtent > 0 &&
+                notification.metrics.pixels >=
+                    notification.metrics.maxScrollExtent - 200) {
+              unawaited(controller.loadNextPage());
+            }
+            return false;
+          },
+          child: ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
+            itemCount: itemCount,
+            itemBuilder: (context, index) {
+              if (index >= contacts.length) {
+                if (listState.loadMoreError != null) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      children: [
+                        Text(
+                          listState.loadMoreError!.message,
+                          textAlign: TextAlign.center,
+                        ),
+                        TextButton(
+                          onPressed: () => unawaited(controller.loadNextPage()),
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                return const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Center(
+                    child: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2.5),
+                    ),
+                  ),
+                );
+              }
+
+              final contact = contacts[index];
+              return _ContactListTile(
+                contact: contact,
+                onTap: () => context.push('/contact/${contact.id}'),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ContactListTile extends StatelessWidget {
+  const _ContactListTile({
+    required this.contact,
+    required this.onTap,
+  });
+
+  final Contact contact;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final displayName = contact.fullName.isNotEmpty
+        ? contact.fullName
+        : (contact.email.trim().isNotEmpty ? contact.email : '(No name)');
+    final email = contact.email.trim();
+    final phone = contact.phone.trim();
+    final subtitleLines = <Widget>[
+      if (email.isNotEmpty && displayName != email)
+        Text(
+          email,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      if (phone.isNotEmpty)
+        Text(
+          phone,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+    ];
+
+    return ListTile(
+      onTap: onTap,
+      leading: ContactAvatar(
+        firstName: contact.firstName,
+        lastName: contact.lastName,
+        avatarUrl: contact.avatarUrl,
+      ),
+      title: Text(
+        displayName,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: subtitleLines.isEmpty
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: subtitleLines,
+            ),
+      trailing: SyncStatusBadge(status: contact.syncStatus),
+    );
+  }
+}
+
+class _FailedSyncBanner extends StatelessWidget {
+  const _FailedSyncBanner({
+    required this.count,
+    required this.onRetry,
+  });
+
+  final int count;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final label = count == 1
+        ? '1 change failed to sync.'
+        : '$count changes failed to sync.';
+
+    return Material(
+      color: colorScheme.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(
+          children: [
+            Icon(
+              Icons.error_outline,
+              color: colorScheme.onErrorContainer,
+              size: 20,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(color: colorScheme.onErrorContainer),
+              ),
+            ),
+            TextButton(
+              onPressed: onRetry,
+              child: Text(
+                'Retry',
+                style: TextStyle(
+                  color: colorScheme.onErrorContainer,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PendingSyncStrip extends StatelessWidget {
+  const _PendingSyncStrip({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final label =
+        count == 1 ? '1 change pending' : '$count changes pending';
+
+    return Material(
+      color: colorScheme.surfaceContainerHighest,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        child: Row(
+          children: [
+            Icon(
+              Icons.schedule,
+              size: 16,
+              color: colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                label,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RefreshErrorBanner extends StatelessWidget {
+  const _RefreshErrorBanner({
+    required this.failure,
+    required this.onRetry,
+    required this.onDismiss,
+  });
+
+  final Failure failure;
+  final VoidCallback onRetry;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Material(
+        color: colorScheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  failure.message,
+                  style: TextStyle(color: colorScheme.onSecondaryContainer),
+                ),
+              ),
+              TextButton(
+                onPressed: onRetry,
+                child: const Text('Retry'),
+              ),
+              IconButton(
+                onPressed: onDismiss,
+                tooltip: 'Dismiss',
+                icon: const Icon(Icons.close, size: 18),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

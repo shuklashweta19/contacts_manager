@@ -29,4 +29,6 @@ abstract interface class ContactsRepository {
   Stream<int> watchPendingCount();
 
   Stream<int> watchFailedCount();
+
+  Future<void> retryFailedSync();
 }

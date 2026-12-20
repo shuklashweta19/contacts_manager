@@ -49,7 +49,8 @@ final contactsRepositoryProvider = Provider<ContactsRepository>((ref) {
     database: ref.watch(appDatabaseProvider),
     remoteDataSource: ref.watch(contactsRemoteDataSourceProvider),
     connectivityService: ref.watch(connectivityServiceProvider),
-    // Read lazily inside the callback to avoid a circular provider dependency.
+    // Read lazily inside callbacks to avoid a circular provider dependency.
     onMutation: () => unawaited(ref.read(syncEngineProvider).flush()),
+    onRetryFailed: () => ref.read(syncEngineProvider).retryFailed(),
   );
 });
