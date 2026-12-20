@@ -6,7 +6,7 @@ Offline-first Flutter Contacts Manager backed by a local SQLite database (`drift
 
 ## Demo
 
-Demo recording: <link to be added>
+Demo recording: https://drive.google.com/file/d/143CyXasylGXTXmZcnKIwiHFtaaAC6314/view?usp=sharing
 
 ## Features
 
@@ -100,7 +100,7 @@ flowchart TD
   RepoIf --> Entity
 ```
 
-- **`core/`**: Typed sealed `Failure` / `Result` types (`errors/failures.dart`), `ConnectivityService` abstraction (`network/connectivity_service.dart`), `Debouncer` (`utils/debouncer.dart`), `GoRouter` config (`router/app_router.dart`), and Material 3 light theme (`theme/app_theme.dart`).
+- **`core/`**: Typed sealed `Failure` / `Result` types (`errors/failures.dart`), `ConnectivityService` abstraction (`network/connectivity_service.dart`), `Debouncer` (`utils/debouncer.dart`), `GoRouter` config (`router/app_router.dart`), and Material 3 light/dark themes with a persisted theme-mode controller (`theme/app_theme.dart` and the theme provider files).
 - **`domain/`**: Immutable `Contact` entity (`equatable`), read-only `SyncOperation` model, `SyncStatus` enum (`synced`, `pending`, `failed`), and the `ContactsRepository` interface. The `domain/usecases/` directory currently holds only `.gitkeep`; the presentation layer calls `ContactsRepository` directly to avoid pass-through boilerplate.
 - **`data/`**: Schema-v2 `AppDatabase` with `Contacts` and `SyncOutbox` tables and their DAOs, `ContactDto` / `ContactsPageDto`, `ContactsRemoteDataSourceImpl` (`dio` with 10s connect/receive timeouts), `ContactsRepositoryImpl` (transactions + outbox coalescing), `SyncEngine`, and `contacts_data_providers.dart` (Riverpod DI wiring). The v1-to-v2 migration adds the default-false local favorite column without changing existing contact data.
 - **`presentation/`**: Pages, reusable widgets, validators, and Riverpod `Notifier` / `StreamProvider` bindings, including the connectivity status stream. Widgets never import or call `dio`, `drift`, or `connectivity_plus` classes directly.
