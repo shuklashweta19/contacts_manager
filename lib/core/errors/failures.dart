@@ -35,16 +35,6 @@ final class ParseFailure extends Failure {
 
 sealed class Result<T> {
   const Result();
-
-  R fold<R>({
-    required R Function(T value) onSuccess,
-    required R Function(Failure failure) onError,
-  }) {
-    return switch (this) {
-      Success<T>(:final value) => onSuccess(value),
-      Error<T>(:final failure) => onError(failure),
-    };
-  }
 }
 
 final class Success<T> extends Result<T> {

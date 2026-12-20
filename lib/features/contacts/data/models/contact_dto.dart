@@ -1,7 +1,5 @@
 import 'package:equatable/equatable.dart';
 
-import 'package:contacts_manager/features/contacts/domain/entities/contact.dart';
-
 class ContactDto extends Equatable {
   const ContactDto({
     this.remoteId,
@@ -33,17 +31,6 @@ class ContactDto extends Equatable {
     );
   }
 
-  factory ContactDto.fromDomain(Contact contact) {
-    return ContactDto(
-      remoteId: contact.remoteId,
-      firstName: contact.firstName,
-      lastName: contact.lastName,
-      email: contact.email,
-      phone: contact.phone,
-      avatarUrl: contact.avatarUrl,
-    );
-  }
-
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
       if (remoteId != null) 'remoteId': remoteId,
@@ -53,24 +40,6 @@ class ContactDto extends Equatable {
       'phone': phone,
       if (avatarUrl != null && avatarUrl!.isNotEmpty) 'image': avatarUrl,
     };
-  }
-
-  Contact toDomain({
-    required String localId,
-    required SyncStatus syncStatus,
-    required DateTime updatedAt,
-  }) {
-    return Contact(
-      id: localId,
-      remoteId: remoteId,
-      firstName: firstName,
-      lastName: lastName,
-      email: email,
-      phone: phone,
-      avatarUrl: avatarUrl,
-      syncStatus: syncStatus,
-      updatedAt: updatedAt,
-    );
   }
 
   static int? _parseInt(Object? value) {

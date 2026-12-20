@@ -72,24 +72,19 @@ class ContactsListState extends Equatable {
 class ContactsListController extends Notifier<ContactsListState> {
   late final Debouncer _searchDebouncer;
   bool _isDisposed = false;
-  bool _initialLoadTriggered = false;
 
   ContactsRepository get _repository => ref.read(contactsRepositoryProvider);
 
   @override
   ContactsListState build() {
     _isDisposed = false;
-    _initialLoadTriggered = false;
     _searchDebouncer = Debouncer(duration: const Duration(milliseconds: 350));
     ref.onDispose(() {
       _isDisposed = true;
       _searchDebouncer.dispose();
     });
 
-    if (!_initialLoadTriggered) {
-      _initialLoadTriggered = true;
-      Future.microtask(() => refreshFirstPage(isInitial: true));
-    }
+    Future.microtask(() => refreshFirstPage(isInitial: true));
 
     return const ContactsListState();
   }
