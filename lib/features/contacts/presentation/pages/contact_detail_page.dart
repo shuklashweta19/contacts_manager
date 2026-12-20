@@ -7,10 +7,7 @@ import 'package:contacts_manager/features/contacts/presentation/providers/contac
 import 'package:contacts_manager/features/contacts/presentation/widgets/contact_avatar.dart';
 
 class ContactDetailPage extends ConsumerWidget {
-  const ContactDetailPage({
-    super.key,
-    required this.contactId,
-  });
+  const ContactDetailPage({super.key, required this.contactId});
 
   final String contactId;
 
@@ -19,8 +16,9 @@ class ContactDetailPage extends ConsumerWidget {
     WidgetRef ref,
     Contact contact,
   ) async {
-    final displayName =
-        contact.fullName.isNotEmpty ? contact.fullName : 'this contact';
+    final displayName = contact.fullName.isNotEmpty
+        ? contact.fullName
+        : 'this contact';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
@@ -112,8 +110,9 @@ class ContactDetailPage extends ConsumerWidget {
           );
         }
 
-        final displayName =
-            contact.fullName.isNotEmpty ? contact.fullName : '(No name)';
+        final displayName = contact.fullName.isNotEmpty
+            ? contact.fullName
+            : '(No name)';
         final theme = Theme.of(context);
         final updatedText = _formatTimestamp(contact.updatedAt.toLocal());
 
@@ -140,11 +139,14 @@ class ContactDetailPage extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Center(
-                    child: ContactAvatar(
-                      firstName: contact.firstName,
-                      lastName: contact.lastName,
-                      avatarUrl: contact.avatarUrl,
-                      radius: 44,
+                    child: Hero(
+                      tag: ContactAvatar.heroTag(contact.id),
+                      child: ContactAvatar(
+                        firstName: contact.firstName,
+                        lastName: contact.lastName,
+                        avatarUrl: contact.avatarUrl,
+                        radius: 44,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 16),

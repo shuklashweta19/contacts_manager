@@ -12,6 +12,7 @@ import 'package:contacts_manager/features/contacts/data/contacts_data_providers.
 import 'package:contacts_manager/features/contacts/domain/entities/contact.dart';
 import 'package:contacts_manager/features/contacts/domain/repositories/contacts_repository.dart';
 import 'package:contacts_manager/features/contacts/presentation/pages/contacts_list_page.dart';
+import 'package:contacts_manager/features/contacts/presentation/widgets/contact_avatar.dart';
 import 'package:contacts_manager/features/contacts/presentation/widgets/contacts_state_views.dart';
 
 class _FakeListRepository implements ContactsRepository {
@@ -104,6 +105,59 @@ Widget _buildListApp(
 }
 
 void main() {
+  testWidgets(
+    'groups name-sorted contacts and hides headers outside name sort',
+    (tester) async {
+      final repo = _FakeListRepository(
+        contacts: [
+          _contact('alice', 'Alice'),
+          _contact('bob', 'Bob'),
+          _contact('charlie', 'Charlie'),
+          _contact('accented', 'Émile'),
+          _contact('number', '2Fast'),
+        ],
+        refreshResult: const Success(false),
+      );
+
+      await tester.pumpWidget(_buildListApp(repo));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('contact-section-A')), findsOneWidget);
+      expect(find.byKey(const ValueKey('contact-section-B')), findsOneWidget);
+      expect(find.byKey(const ValueKey('contact-section-C')), findsOneWidget);
+      expect(find.byKey(const ValueKey('contact-section-É')), findsOneWidget);
+      expect(find.byKey(const ValueKey('contact-section-#')), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Hero && widget.tag == ContactAvatar.heroTag('alice'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byTooltip('Sort contacts'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Name Z–A'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('contact-section-C')), findsOneWidget);
+      expect(find.byKey(const ValueKey('contact-section-A')), findsOneWidget);
+      expect(find.byKey(const ValueKey('contact-section-#')), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Sort contacts'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Recently added'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('contact-section-A')), findsNothing);
+      expect(find.byKey(const ValueKey('contact-section-#')), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'Ali');
+      await tester.pump();
+      expect(find.byKey(const ValueKey('contact-section-A')), findsNothing);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byKey(const ValueKey('contact-section-#')), findsNothing);
+    },
+  );
+
   testWidgets('shows empty state when cache is empty and refresh succeeds', (
     tester,
   ) async {
@@ -200,3 +254,13 @@ void main() {
     }
   });
 }
+
+Contact _contact(String id, String firstName) => Contact(
+  id: id,
+  firstName: firstName,
+  lastName: '',
+  email: '$id@example.com',
+  phone: '',
+  syncStatus: SyncStatus.synced,
+  updatedAt: DateTime(2026, 1, 1),
+);

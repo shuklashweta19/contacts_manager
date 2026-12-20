@@ -258,7 +258,17 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
         final showFooter =
             !isSearching &&
             (listState.isLoadingMore || listState.loadMoreError != null);
-        final itemCount = contacts.length + (showFooter ? 1 : 0);
+        final showHeaders =
+            !isSearching &&
+            listState.rawQuery.trim().isEmpty &&
+            (listState.sort == ContactSort.nameAsc ||
+                listState.sort == ContactSort.nameDesc);
+        final entries = _buildContactListEntries(
+          contacts,
+          sort: listState.sort,
+          showHeaders: showHeaders,
+        );
+        final itemCount = entries.length + (showFooter ? 1 : 0);
 
         return NotificationListener<ScrollNotification>(
           onNotification: (notification) {
@@ -274,7 +284,7 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
             physics: const AlwaysScrollableScrollPhysics(),
             itemCount: itemCount,
             itemBuilder: (context, index) {
-              if (index >= contacts.length) {
+              if (index >= entries.length) {
                 if (listState.loadMoreError != null) {
                   return Padding(
                     padding: const EdgeInsets.symmetric(
@@ -310,11 +320,23 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
                 );
               }
 
-              final contact = contacts[index];
-              return _ContactListTile(
-                contact: contact,
-                onTap: () => context.push('/contact/${contact.id}'),
-              );
+              return switch (entries[index]) {
+                _ContactSectionEntry(:final label) => Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 16, 6),
+                  child: Text(
+                    label,
+                    key: ValueKey('contact-section-$label'),
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: Theme.of(context).colorScheme.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                _ContactRowEntry(:final contact) => _ContactListTile(
+                  contact: contact,
+                  onTap: () => context.push('/contact/${contact.id}'),
+                ),
+              };
             },
           ),
         );
@@ -331,9 +353,7 @@ class _ContactListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final displayName = contact.fullName.isNotEmpty
-        ? contact.fullName
-        : (contact.email.trim().isNotEmpty ? contact.email : '(No name)');
+    final displayName = _contactDisplayName(contact);
     final email = contact.email.trim();
     final phone = contact.phone.trim();
     final subtitleLines = <Widget>[
@@ -348,10 +368,13 @@ class _ContactListTile extends StatelessWidget {
       child: Card(
         child: ListTile(
           onTap: onTap,
-          leading: ContactAvatar(
-            firstName: contact.firstName,
-            lastName: contact.lastName,
-            avatarUrl: contact.avatarUrl,
+          leading: Hero(
+            tag: ContactAvatar.heroTag(contact.id),
+            child: ContactAvatar(
+              firstName: contact.firstName,
+              lastName: contact.lastName,
+              avatarUrl: contact.avatarUrl,
+            ),
           ),
           title: Text(
             displayName,
@@ -370,6 +393,64 @@ class _ContactListTile extends StatelessWidget {
       ),
     );
   }
+}
+
+List<_ContactListEntry> _buildContactListEntries(
+  List<Contact> contacts, {
+  required ContactSort sort,
+  required bool showHeaders,
+}) {
+  if (!showHeaders) {
+    return contacts.map(_ContactRowEntry.new).toList(growable: false);
+  }
+
+  final groups = <String, List<Contact>>{};
+  for (final contact in contacts) {
+    final displayName = _contactDisplayName(contact).trim();
+    final initial = displayName.isEmpty
+        ? ''
+        : String.fromCharCode(displayName.runes.first).toUpperCase();
+    final section = RegExp(r'^\p{L}$', unicode: true).hasMatch(initial)
+        ? initial
+        : '#';
+    groups.putIfAbsent(section, () => []).add(contact);
+  }
+
+  final sections = groups.keys.toList()
+    ..sort((left, right) {
+      if (left == '#') return right == '#' ? 0 : 1;
+      if (right == '#') return -1;
+      return sort == ContactSort.nameAsc
+          ? left.compareTo(right)
+          : right.compareTo(left);
+    });
+
+  return [
+    for (final section in sections) ...[
+      _ContactSectionEntry(section),
+      for (final contact in groups[section]!) _ContactRowEntry(contact),
+    ],
+  ];
+}
+
+String _contactDisplayName(Contact contact) => contact.fullName.isNotEmpty
+    ? contact.fullName
+    : (contact.email.trim().isNotEmpty ? contact.email : '(No name)');
+
+sealed class _ContactListEntry {
+  const _ContactListEntry();
+}
+
+class _ContactSectionEntry extends _ContactListEntry {
+  const _ContactSectionEntry(this.label);
+
+  final String label;
+}
+
+class _ContactRowEntry extends _ContactListEntry {
+  const _ContactRowEntry(this.contact);
+
+  final Contact contact;
 }
 
 class _FailedSyncBanner extends StatelessWidget {

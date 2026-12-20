@@ -14,6 +14,8 @@ class ContactAvatar extends StatelessWidget {
   final String? avatarUrl;
   final double radius;
 
+  static String heroTag(String contactId) => 'contact-avatar-$contactId';
+
   String get _initials {
     final first = firstName.trim();
     final last = lastName.trim();
