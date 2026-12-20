@@ -48,7 +48,10 @@ class _FakeContactsRepository implements ContactsRepository {
   Future<void> updateContact(Contact contact) async {}
 
   @override
-  Stream<List<Contact>> watchContacts({String query = ''}) =>
+  Stream<List<Contact>> watchContacts({
+    String query = '',
+    ContactSort sort = ContactSort.nameAsc,
+  }) =>
       Stream.value(const []);
 
   @override

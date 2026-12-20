@@ -37,9 +37,11 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
   Widget build(BuildContext context) {
     final listState = ref.watch(contactsListControllerProvider);
     final controller = ref.read(contactsListControllerProvider.notifier);
-    final contactsAsync = ref.watch(
-      contactsStreamProvider(listState.debouncedQuery),
+    final contactsKey = (
+      query: listState.debouncedQuery,
+      sort: listState.sort,
     );
+    final contactsAsync = ref.watch(contactsStreamProvider(contactsKey));
     final pendingCount = ref.watch(pendingCountProvider).value ?? 0;
     final failedCount = ref.watch(failedCountProvider).value ?? 0;
     final themeMode = ref.watch(themeModeProvider);
@@ -48,6 +50,21 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
       appBar: AppBar(
         title: const Text('Contacts'),
         actions: [
+          PopupMenuButton<ContactSort>(
+            tooltip: 'Sort contacts',
+            icon: const Icon(Icons.sort),
+            initialValue: listState.sort,
+            onSelected: controller.setSort,
+            itemBuilder: (context) => [
+              _sortMenuItem(ContactSort.nameAsc, 'Name A–Z', listState.sort),
+              _sortMenuItem(ContactSort.nameDesc, 'Name Z–A', listState.sort),
+              _sortMenuItem(
+                ContactSort.recentlyAdded,
+                'Recently added',
+                listState.sort,
+              ),
+            ],
+          ),
           PopupMenuButton<ThemeMode>(
             tooltip: 'Theme',
             icon: Icon(
@@ -126,6 +143,30 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
     );
   }
 
+  PopupMenuItem<ContactSort> _sortMenuItem(
+    ContactSort value,
+    String label,
+    ContactSort current,
+  ) {
+    final isSelected = value == current;
+    return PopupMenuItem<ContactSort>(
+      value: value,
+      child: Row(
+        children: [
+          Icon(
+            Icons.check,
+            size: 18,
+            color: isSelected
+                ? Theme.of(context).colorScheme.primary
+                : Colors.transparent,
+          ),
+          const SizedBox(width: 8),
+          Text(label),
+        ],
+      ),
+    );
+  }
+
   PopupMenuItem<ThemeMode> _themeMenuItem(
     ThemeMode value,
     String label,
@@ -137,7 +178,7 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
       child: Row(
         children: [
           Icon(
-            isSelected ? Icons.check : Icons.circle_outlined,
+            Icons.check,
             size: 18,
             color: isSelected
                 ? Theme.of(context).colorScheme.primary
@@ -178,7 +219,10 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
         ContactsErrorEmptyView(
           message: 'Could not read local contacts database.',
           onRetry: () => ref.invalidate(
-            contactsStreamProvider(listState.debouncedQuery),
+            contactsStreamProvider((
+              query: listState.debouncedQuery,
+              sort: listState.sort,
+            )),
           ),
         ),
       ),

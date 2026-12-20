@@ -11,14 +11,30 @@ class ContactsDao extends DatabaseAccessor<AppDatabase>
     with _$ContactsDaoMixin {
   ContactsDao(super.db);
 
-  Stream<List<ContactRow>> watchContacts({String query = ''}) {
+  Stream<List<ContactRow>> watchContacts({
+    String query = '',
+    ContactSort sort = ContactSort.nameAsc,
+  }) {
     final trimmed = query.trim();
     final selectQuery = select(contacts)
-      ..orderBy([
-        (tbl) => OrderingTerm.asc(tbl.firstName.lower()),
-        (tbl) => OrderingTerm.asc(tbl.lastName.lower()),
-        (tbl) => OrderingTerm.asc(tbl.id),
-      ]);
+      ..orderBy(
+        switch (sort) {
+          ContactSort.nameAsc => [
+              (tbl) => OrderingTerm.asc(tbl.firstName.lower()),
+              (tbl) => OrderingTerm.asc(tbl.lastName.lower()),
+              (tbl) => OrderingTerm.asc(tbl.id),
+            ],
+          ContactSort.nameDesc => [
+              (tbl) => OrderingTerm.desc(tbl.firstName.lower()),
+              (tbl) => OrderingTerm.desc(tbl.lastName.lower()),
+              (tbl) => OrderingTerm.asc(tbl.id),
+            ],
+          ContactSort.recentlyAdded => [
+              (tbl) => OrderingTerm.desc(tbl.updatedAt),
+              (tbl) => OrderingTerm.asc(tbl.id),
+            ],
+        },
+      );
 
     if (trimmed.isNotEmpty) {
       final pattern = '%$trimmed%';

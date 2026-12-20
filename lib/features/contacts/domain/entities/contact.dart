@@ -2,6 +2,8 @@ import 'package:equatable/equatable.dart';
 
 enum SyncStatus { synced, pending, failed }
 
+enum ContactSort { nameAsc, nameDesc, recentlyAdded }
+
 class Contact extends Equatable {
   const Contact({
     required this.id,

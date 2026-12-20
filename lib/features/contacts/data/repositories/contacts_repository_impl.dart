@@ -44,9 +44,12 @@ class ContactsRepositoryImpl implements ContactsRepository {
   final int pageSize;
 
   @override
-  Stream<List<Contact>> watchContacts({String query = ''}) {
+  Stream<List<Contact>> watchContacts({
+    String query = '',
+    ContactSort sort = ContactSort.nameAsc,
+  }) {
     return _contactsDao
-        .watchContacts(query: query)
+        .watchContacts(query: query, sort: sort)
         .map((rows) => rows.map(_mapRowToContact).toList(growable: false));
   }
 

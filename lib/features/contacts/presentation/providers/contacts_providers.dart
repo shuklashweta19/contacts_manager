@@ -13,6 +13,7 @@ class ContactsListState extends Equatable {
   const ContactsListState({
     this.rawQuery = '',
     this.debouncedQuery = '',
+    this.sort = ContactSort.nameAsc,
     this.isInitialLoading = true,
     this.isRefreshing = false,
     this.isLoadingMore = false,
@@ -23,6 +24,7 @@ class ContactsListState extends Equatable {
 
   final String rawQuery;
   final String debouncedQuery;
+  final ContactSort sort;
   final bool isInitialLoading;
   final bool isRefreshing;
   final bool isLoadingMore;
@@ -33,6 +35,7 @@ class ContactsListState extends Equatable {
   ContactsListState copyWith({
     String? rawQuery,
     String? debouncedQuery,
+    ContactSort? sort,
     bool? isInitialLoading,
     bool? isRefreshing,
     bool? isLoadingMore,
@@ -45,6 +48,7 @@ class ContactsListState extends Equatable {
     return ContactsListState(
       rawQuery: rawQuery ?? this.rawQuery,
       debouncedQuery: debouncedQuery ?? this.debouncedQuery,
+      sort: sort ?? this.sort,
       isInitialLoading: isInitialLoading ?? this.isInitialLoading,
       isRefreshing: isRefreshing ?? this.isRefreshing,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
@@ -60,6 +64,7 @@ class ContactsListState extends Equatable {
   List<Object?> get props => [
         rawQuery,
         debouncedQuery,
+        sort,
         isInitialLoading,
         isRefreshing,
         isLoadingMore,
@@ -100,6 +105,11 @@ class ContactsListController extends Notifier<ContactsListState> {
   void clearSearch() {
     _searchDebouncer.cancel();
     state = state.copyWith(rawQuery: '', debouncedQuery: '');
+  }
+
+  void setSort(ContactSort sort) {
+    if (state.sort == sort) return;
+    state = state.copyWith(sort: sort);
   }
 
   Future<void> refreshFirstPage({bool isInitial = false}) async {
@@ -177,12 +187,18 @@ final contactsListControllerProvider =
   ContactsListController.new,
 );
 
-/// Keyed by debounced query: when the query changes, Riverpod cancels the
-/// previous stream subscription so stale emissions can never overwrite newer ones.
+typedef ContactsQueryKey = ({String query, ContactSort sort});
+
+/// Keyed by debounced query and sort: when either changes, Riverpod cancels
+/// the previous stream subscription so stale emissions never overwrite newer ones.
 final contactsStreamProvider =
-    StreamProvider.autoDispose.family<List<Contact>, String>((ref, query) {
-  return ref.watch(contactsRepositoryProvider).watchContacts(query: query);
-});
+    StreamProvider.autoDispose.family<List<Contact>, ContactsQueryKey>(
+  (ref, key) {
+    return ref
+        .watch(contactsRepositoryProvider)
+        .watchContacts(query: key.query, sort: key.sort);
+  },
+);
 
 final contactByIdProvider =
     StreamProvider.autoDispose.family<Contact?, String>((ref, id) {

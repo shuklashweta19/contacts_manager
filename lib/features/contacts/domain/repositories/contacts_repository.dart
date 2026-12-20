@@ -2,7 +2,10 @@ import 'package:contacts_manager/core/errors/failures.dart';
 import 'package:contacts_manager/features/contacts/domain/entities/contact.dart';
 
 abstract interface class ContactsRepository {
-  Stream<List<Contact>> watchContacts({String query = ''});
+  Stream<List<Contact>> watchContacts({
+    String query = '',
+    ContactSort sort = ContactSort.nameAsc,
+  });
 
   /// Fetches page 1 from the server and upserts into the local DB.
   /// Returns `true` if more pages may exist on the server.

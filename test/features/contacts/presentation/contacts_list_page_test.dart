@@ -30,7 +30,10 @@ class _FakeListRepository implements ContactsRepository {
   Future<Result<bool>> loadNextPage() async => const Success(false);
 
   @override
-  Stream<List<Contact>> watchContacts({String query = ''}) =>
+  Stream<List<Contact>> watchContacts({
+    String query = '',
+    ContactSort sort = ContactSort.nameAsc,
+  }) =>
       Stream.value(contacts);
 
   @override

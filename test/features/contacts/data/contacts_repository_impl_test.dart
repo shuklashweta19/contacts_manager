@@ -465,4 +465,78 @@ void main() {
       ),
     );
   });
+
+  group('sorting', () {
+    setUp(() async {
+      await db.contactsDao.insertContact(
+        ContactsCompanion.insert(
+          id: 'c-zoe',
+          remoteId: const Value(1),
+          firstName: 'Zoe',
+          lastName: 'Adams',
+          email: 'zoe@example.com',
+          phone: '1111111',
+          syncStatus: SyncStatus.synced,
+          updatedAt: DateTime.utc(2026, 1, 3),
+        ),
+      );
+      await db.contactsDao.insertContact(
+        ContactsCompanion.insert(
+          id: 'c-ada',
+          remoteId: const Value(2),
+          firstName: 'ada',
+          lastName: 'Lovelace',
+          email: 'ada@example.com',
+          phone: '2222222',
+          syncStatus: SyncStatus.synced,
+          updatedAt: DateTime.utc(2026, 1, 1),
+        ),
+      );
+      await db.contactsDao.insertContact(
+        ContactsCompanion.insert(
+          id: 'c-ben',
+          remoteId: const Value(3),
+          firstName: 'Ben',
+          lastName: 'Carter',
+          email: 'ben@example.com',
+          phone: '3333333',
+          syncStatus: SyncStatus.synced,
+          updatedAt: DateTime.utc(2026, 1, 2),
+        ),
+      );
+    });
+
+    test('nameAsc orders case-insensitively A to Z', () async {
+      final result =
+          await repository.watchContacts(sort: ContactSort.nameAsc).first;
+      expect(result.map((c) => c.id), ['c-ada', 'c-ben', 'c-zoe']);
+    });
+
+    test('nameDesc orders case-insensitively Z to A', () async {
+      final result =
+          await repository.watchContacts(sort: ContactSort.nameDesc).first;
+      expect(result.map((c) => c.id), ['c-zoe', 'c-ben', 'c-ada']);
+    });
+
+    test('recentlyAdded orders by newest updatedAt first', () async {
+      final result = await repository
+          .watchContacts(sort: ContactSort.recentlyAdded)
+          .first;
+      expect(result.map((c) => c.id), ['c-zoe', 'c-ben', 'c-ada']);
+    });
+
+    test('combines search query with sort order', () async {
+      final result = await repository
+          .watchContacts(query: 'a', sort: ContactSort.nameDesc)
+          .first;
+      // Matches Zoe Adams, Ben Carter, ada Lovelace -> sorted Z to A.
+      expect(result.map((c) => c.id), ['c-zoe', 'c-ben', 'c-ada']);
+
+      final filtered = await repository
+          .watchContacts(query: 'ad', sort: ContactSort.nameAsc)
+          .first;
+      // Matches Zoe Adams and ada Lovelace -> sorted A to Z.
+      expect(filtered.map((c) => c.id), ['c-ada', 'c-zoe']);
+    });
+  });
 }
