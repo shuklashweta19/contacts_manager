@@ -1,5 +1,7 @@
 # Contacts Manager
 
+![CI](https://github.com/shuklashweta19/contacts_manager/actions/workflows/ci.yml/badge.svg)
+
 Offline-first Flutter Contacts Manager backed by a local SQLite database (`drift`) and a persistent sync outbox against the [DummyJSON Users API](https://dummyjson.com/users). The local database is the single source of truth; the UI only reads streams from the database and never talks directly to the network.
 
 ## Demo
