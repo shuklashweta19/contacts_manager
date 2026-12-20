@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,12 +12,18 @@ import 'package:contacts_manager/features/contacts/data/contacts_data_providers.
 import 'package:contacts_manager/features/contacts/domain/entities/contact.dart';
 import 'package:contacts_manager/features/contacts/domain/repositories/contacts_repository.dart';
 import 'package:contacts_manager/features/contacts/presentation/pages/contacts_list_page.dart';
+import 'package:contacts_manager/features/contacts/presentation/widgets/contacts_state_views.dart';
 
 class _FakeListRepository implements ContactsRepository {
-  _FakeListRepository({required this.contacts, required this.refreshResult});
+  _FakeListRepository({
+    required this.contacts,
+    required this.refreshResult,
+    this.contactsStream,
+  });
 
   final List<Contact> contacts;
   final Result<bool> refreshResult;
+  final Stream<List<Contact>>? contactsStream;
   int refreshCalls = 0;
 
   @override
@@ -31,7 +39,7 @@ class _FakeListRepository implements ContactsRepository {
   Stream<List<Contact>> watchContacts({
     String query = '',
     ContactSort sort = ContactSort.nameAsc,
-  }) => Stream.value(contacts);
+  }) => contactsStream ?? Stream.value(contacts);
 
   @override
   Stream<int> watchPendingCount() => Stream.value(0);
@@ -109,6 +117,24 @@ void main() {
 
     expect(find.text('No contacts yet'), findsOneWidget);
     expect(find.text('Add contact'), findsOneWidget);
+  });
+
+  testWidgets('shows skeleton rows while the initial contact stream loads', (
+    tester,
+  ) async {
+    final stream = StreamController<List<Contact>>();
+    addTearDown(stream.close);
+    final repo = _FakeListRepository(
+      contacts: const [],
+      refreshResult: const Success(false),
+      contactsStream: stream.stream,
+    );
+
+    await tester.pumpWidget(_buildListApp(repo));
+    await tester.pump();
+
+    expect(find.byType(ContactsLoadingView), findsOneWidget);
+    expect(find.bySemanticsLabel('Loading contacts'), findsOneWidget);
   });
 
   testWidgets('shows error state with Retry when initial refresh fails', (
