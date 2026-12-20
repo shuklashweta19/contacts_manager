@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:contacts_manager/features/contacts/domain/entities/contact.dart';
@@ -45,6 +46,17 @@ class ContactDetailPage extends ConsumerWidget {
     if (context.mounted) {
       context.pop();
     }
+  }
+
+  Future<void> _copyValue(
+    BuildContext context,
+    String label,
+    String value,
+  ) async {
+    await Clipboard.setData(ClipboardData(text: value));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('$label copied')));
   }
 
   @override
@@ -186,6 +198,13 @@ class ContactDetailPage extends ConsumerWidget {
                           value: contact.email.trim().isNotEmpty
                               ? contact.email.trim()
                               : 'Not provided',
+                          onTap: contact.email.trim().isEmpty
+                              ? null
+                              : () => _copyValue(
+                                  context,
+                                  'Email',
+                                  contact.email.trim(),
+                                ),
                         ),
                         const Divider(height: 1),
                         _DetailTile(
@@ -194,6 +213,13 @@ class ContactDetailPage extends ConsumerWidget {
                           value: contact.phone.trim().isNotEmpty
                               ? contact.phone.trim()
                               : 'Not provided',
+                          onTap: contact.phone.trim().isEmpty
+                              ? null
+                              : () => _copyValue(
+                                  context,
+                                  'Phone',
+                                  contact.phone.trim(),
+                                ),
                         ),
                         const Divider(height: 1),
                         _DetailTile(
@@ -227,19 +253,23 @@ class _DetailTile extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
+    this.onTap,
   });
 
   final IconData icon;
   final String label;
   final String value;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     return ListTile(
+      onTap: onTap,
       leading: Icon(icon),
       title: Text(label, style: textTheme.labelMedium),
       subtitle: Text(value, style: textTheme.bodyLarge),
+      trailing: onTap == null ? null : const Icon(Icons.copy_outlined),
     );
   }
 }
