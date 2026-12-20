@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:contacts_manager/core/errors/failures.dart';
+import 'package:contacts_manager/core/theme/theme_mode_provider.dart';
+import 'package:contacts_manager/core/theme/theme_storage.dart';
 import 'package:contacts_manager/features/contacts/data/contacts_data_providers.dart';
 import 'package:contacts_manager/features/contacts/domain/entities/contact.dart';
 import 'package:contacts_manager/features/contacts/domain/repositories/contacts_repository.dart';
@@ -59,6 +61,14 @@ class _FakeListRepository implements ContactsRepository {
   Future<void> retryFailedSync() async {}
 }
 
+class _FakeThemeStorage implements ThemeStorage {
+  @override
+  Future<ThemeMode?> loadThemeMode() async => ThemeMode.system;
+
+  @override
+  Future<void> saveThemeMode(ThemeMode mode) async {}
+}
+
 Widget _buildListApp(
   ContactsRepository repository, {
   double textScale = 1.0,
@@ -66,6 +76,7 @@ Widget _buildListApp(
   return ProviderScope(
     overrides: [
       contactsRepositoryProvider.overrideWithValue(repository),
+      themeStorageProvider.overrideWithValue(_FakeThemeStorage()),
     ],
     child: MaterialApp(
       home: MediaQuery(

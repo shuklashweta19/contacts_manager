@@ -3,10 +3,16 @@ import 'package:flutter/material.dart';
 class AppTheme {
   const AppTheme._();
 
-  static ThemeData light() {
+  static const Color _seedColor = Color(0xFF1A73E8);
+
+  static ThemeData light() => _build(Brightness.light);
+
+  static ThemeData dark() => _build(Brightness.dark);
+
+  static ThemeData _build(Brightness brightness) {
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF1A73E8),
-      brightness: Brightness.light,
+      seedColor: _seedColor,
+      brightness: brightness,
     );
 
     return ThemeData(

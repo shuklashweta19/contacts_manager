@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:contacts_manager/core/errors/failures.dart';
+import 'package:contacts_manager/core/theme/theme_mode_provider.dart';
 import 'package:contacts_manager/features/contacts/domain/entities/contact.dart';
 import 'package:contacts_manager/features/contacts/presentation/providers/contacts_providers.dart';
 import 'package:contacts_manager/features/contacts/presentation/widgets/contact_avatar.dart';
@@ -41,10 +42,31 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
     );
     final pendingCount = ref.watch(pendingCountProvider).value ?? 0;
     final failedCount = ref.watch(failedCountProvider).value ?? 0;
+    final themeMode = ref.watch(themeModeProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Contacts'),
+        actions: [
+          PopupMenuButton<ThemeMode>(
+            tooltip: 'Theme',
+            icon: Icon(
+              switch (themeMode) {
+                ThemeMode.light => Icons.light_mode_outlined,
+                ThemeMode.dark => Icons.dark_mode_outlined,
+                ThemeMode.system => Icons.brightness_auto_outlined,
+              },
+            ),
+            initialValue: themeMode,
+            onSelected: (mode) =>
+                unawaited(ref.read(themeModeProvider.notifier).setThemeMode(mode)),
+            itemBuilder: (context) => [
+              _themeMenuItem(ThemeMode.system, 'System', themeMode),
+              _themeMenuItem(ThemeMode.light, 'Light', themeMode),
+              _themeMenuItem(ThemeMode.dark, 'Dark', themeMode),
+            ],
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => context.push('/contact/new'),
@@ -100,6 +122,30 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  PopupMenuItem<ThemeMode> _themeMenuItem(
+    ThemeMode value,
+    String label,
+    ThemeMode current,
+  ) {
+    final isSelected = value == current;
+    return PopupMenuItem<ThemeMode>(
+      value: value,
+      child: Row(
+        children: [
+          Icon(
+            isSelected ? Icons.check : Icons.circle_outlined,
+            size: 18,
+            color: isSelected
+                ? Theme.of(context).colorScheme.primary
+                : Colors.transparent,
+          ),
+          const SizedBox(width: 8),
+          Text(label),
+        ],
       ),
     );
   }
