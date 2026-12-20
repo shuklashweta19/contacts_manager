@@ -1,0 +1,239 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+import 'package:uuid/uuid.dart';
+
+import 'package:contacts_manager/core/errors/failures.dart';
+import 'package:contacts_manager/core/network/connectivity_service.dart';
+import 'package:contacts_manager/features/contacts/data/datasources/local/app_database.dart';
+import 'package:contacts_manager/features/contacts/data/datasources/local/contacts_dao.dart';
+import 'package:contacts_manager/features/contacts/data/datasources/local/sync_outbox_dao.dart';
+import 'package:contacts_manager/features/contacts/data/datasources/local/tables.dart';
+import 'package:contacts_manager/features/contacts/data/datasources/remote/contacts_remote_datasource.dart';
+import 'package:contacts_manager/features/contacts/data/models/contact_dto.dart';
+import 'package:contacts_manager/features/contacts/domain/entities/contact.dart';
+import 'package:contacts_manager/features/contacts/domain/repositories/contacts_repository.dart';
+
+class ContactsRepositoryImpl implements ContactsRepository {
+  ContactsRepositoryImpl({
+    required AppDatabase database,
+    required ContactsRemoteDataSource remoteDataSource,
+    required ConnectivityService connectivityService,
+    Uuid? uuid,
+    DateTime Function()? clock,
+    this.pageSize = 20,
+  })  : _db = database,
+        _contactsDao = database.contactsDao,
+        _outboxDao = database.syncOutboxDao,
+        _remote = remoteDataSource,
+        _connectivity = connectivityService,
+        _uuid = uuid ?? const Uuid(),
+        _clock = clock ?? DateTime.now;
+
+  final AppDatabase _db;
+  final ContactsDao _contactsDao;
+  final SyncOutboxDao _outboxDao;
+  final ContactsRemoteDataSource _remote;
+  final ConnectivityService _connectivity;
+  final Uuid _uuid;
+  final DateTime Function() _clock;
+  final int pageSize;
+
+  @override
+  Stream<List<Contact>> watchContacts({String query = ''}) {
+    return _contactsDao
+        .watchContacts(query: query)
+        .map((rows) => rows.map(_mapRowToContact).toList(growable: false));
+  }
+
+  @override
+  Future<Result<bool>> refreshFirstPage() {
+    return _fetchAndCachePage(skip: 0);
+  }
+
+  @override
+  Future<Result<bool>> loadNextPage() async {
+    final skip = await _contactsDao.countWithRemoteId();
+    return _fetchAndCachePage(skip: skip);
+  }
+
+  Future<Result<bool>> _fetchAndCachePage({required int skip}) async {
+    if (!await _connectivity.isOnline) {
+      return const Error(NetworkFailure());
+    }
+
+    final result = await _remote.fetchPage(limit: pageSize, skip: skip);
+    if (result case Error<ContactsPageDto>(:final failure)) {
+      return Error(failure);
+    }
+
+    final page = (result as Success<ContactsPageDto>).value;
+    final now = _clock();
+    final companions = page.users
+        .where((dto) => dto.remoteId != null)
+        .map(
+          (dto) => ContactsCompanion.insert(
+            id: _uuid.v4(),
+            remoteId: Value(dto.remoteId),
+            firstName: dto.firstName,
+            lastName: dto.lastName,
+            email: dto.email,
+            phone: dto.phone,
+            avatarUrl: Value(dto.avatarUrl),
+            syncStatus: SyncStatus.synced,
+            updatedAt: now,
+          ),
+        )
+        .toList(growable: false);
+
+    await _contactsDao.upsertRemoteBatch(companions);
+    return Success(page.hasMore);
+  }
+
+  @override
+  Future<void> createContact({
+    required String firstName,
+    required String lastName,
+    required String email,
+    required String phone,
+    String? avatarUrl,
+  }) async {
+    final now = _clock();
+    final localId = _uuid.v4();
+    final trimmedAvatar =
+        (avatarUrl != null && avatarUrl.trim().isNotEmpty) ? avatarUrl.trim() : null;
+
+    final payload = ContactDto(
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      avatarUrl: trimmedAvatar,
+    ).toJson();
+
+    await _db.transaction(() async {
+      await _contactsDao.insertContact(
+        ContactsCompanion.insert(
+          id: localId,
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          avatarUrl: Value(trimmedAvatar),
+          syncStatus: SyncStatus.pending,
+          updatedAt: now,
+        ),
+      );
+      await _outboxDao.enqueue(
+        SyncOutboxCompanion.insert(
+          id: _uuid.v4(),
+          contactLocalId: localId,
+          opType: SyncOpType.create,
+          payload: jsonEncode(payload),
+          createdAt: now,
+        ),
+      );
+    });
+
+    // TODO(phase-3): trigger sync engine flush when online.
+  }
+
+  @override
+  Future<void> updateContact(Contact contact) async {
+    final now = _clock();
+    final trimmedAvatar =
+        (contact.avatarUrl != null && contact.avatarUrl!.trim().isNotEmpty)
+            ? contact.avatarUrl!.trim()
+            : null;
+
+    final payload = ContactDto(
+      remoteId: contact.remoteId,
+      firstName: contact.firstName.trim(),
+      lastName: contact.lastName.trim(),
+      email: contact.email.trim(),
+      phone: contact.phone.trim(),
+      avatarUrl: trimmedAvatar,
+    ).toJson();
+
+    await _db.transaction(() async {
+      await _contactsDao.updateContact(
+        contact.id,
+        ContactsCompanion(
+          firstName: Value(contact.firstName.trim()),
+          lastName: Value(contact.lastName.trim()),
+          email: Value(contact.email.trim()),
+          phone: Value(contact.phone.trim()),
+          avatarUrl: Value(trimmedAvatar),
+          syncStatus: const Value(SyncStatus.pending),
+          updatedAt: Value(now),
+        ),
+      );
+      // TODO(phase-3): coalesce with any pending create op for this contact.
+      await _outboxDao.enqueue(
+        SyncOutboxCompanion.insert(
+          id: _uuid.v4(),
+          contactLocalId: contact.id,
+          opType: SyncOpType.update,
+          payload: jsonEncode(payload),
+          createdAt: now,
+        ),
+      );
+    });
+
+    // TODO(phase-3): trigger sync engine flush when online.
+  }
+
+  @override
+  Future<void> deleteContact(String id) async {
+    final now = _clock();
+
+    await _db.transaction(() async {
+      final existing = await _contactsDao.getById(id);
+      if (existing == null) return;
+
+      await _contactsDao.deleteById(id);
+
+      // TODO(phase-3): cancel pending create op without enqueuing delete,
+      // and collapse pending edit ops for synced records into one delete op.
+      await _outboxDao.enqueue(
+        SyncOutboxCompanion.insert(
+          id: _uuid.v4(),
+          contactLocalId: id,
+          opType: SyncOpType.delete,
+          payload: jsonEncode(<String, dynamic>{
+            if (existing.remoteId != null) 'remoteId': existing.remoteId,
+          }),
+          createdAt: now,
+        ),
+      );
+    });
+
+    // TODO(phase-3): trigger sync engine flush when online.
+  }
+
+  @override
+  Future<Contact?> getById(String id) async {
+    final row = await _contactsDao.getById(id);
+    if (row == null) return null;
+    return _mapRowToContact(row);
+  }
+
+  @override
+  Stream<int> watchPendingCount() {
+    return _outboxDao.watchCount();
+  }
+
+  Contact _mapRowToContact(ContactRow row) {
+    return Contact(
+      id: row.id,
+      remoteId: row.remoteId,
+      firstName: row.firstName,
+      lastName: row.lastName,
+      email: row.email,
+      phone: row.phone,
+      avatarUrl: row.avatarUrl,
+      syncStatus: row.syncStatus,
+      updatedAt: row.updatedAt,
+    );
+  }
+}
