@@ -9,6 +9,7 @@ import 'package:contacts_manager/core/theme/theme_mode_provider.dart';
 import 'package:contacts_manager/features/contacts/domain/entities/contact.dart';
 import 'package:contacts_manager/features/contacts/presentation/providers/contacts_providers.dart';
 import 'package:contacts_manager/features/contacts/presentation/widgets/contact_avatar.dart';
+import 'package:contacts_manager/features/contacts/presentation/widgets/connectivity_indicator.dart';
 import 'package:contacts_manager/features/contacts/presentation/widgets/contacts_state_views.dart';
 import 'package:contacts_manager/features/contacts/presentation/widgets/sync_status_badge.dart';
 
@@ -89,6 +90,7 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
       body: SafeArea(
         child: Column(
           children: [
+            const ConnectivityIndicator(),
             if (failedCount > 0)
               _FailedSyncBanner(
                 count: failedCount,

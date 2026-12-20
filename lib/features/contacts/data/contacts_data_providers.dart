@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:contacts_manager/core/network/connectivity_service.dart';
+import 'package:contacts_manager/core/network/connectivity_providers.dart';
 import 'package:contacts_manager/features/contacts/data/datasources/local/app_database.dart';
 import 'package:contacts_manager/features/contacts/data/datasources/remote/contacts_remote_datasource.dart';
 import 'package:contacts_manager/features/contacts/data/repositories/contacts_repository_impl.dart';
@@ -22,13 +22,10 @@ final dioProvider = Provider<Dio>((ref) {
   return dio;
 });
 
-final contactsRemoteDataSourceProvider =
-    Provider<ContactsRemoteDataSource>((ref) {
+final contactsRemoteDataSourceProvider = Provider<ContactsRemoteDataSource>((
+  ref,
+) {
   return ContactsRemoteDataSourceImpl(ref.watch(dioProvider));
-});
-
-final connectivityServiceProvider = Provider<ConnectivityService>((ref) {
-  return ConnectivityPlusService();
 });
 
 final syncEngineProvider = Provider<SyncEngine>((ref) {
