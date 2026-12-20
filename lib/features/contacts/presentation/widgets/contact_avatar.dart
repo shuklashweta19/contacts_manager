@@ -41,13 +41,13 @@ class ContactAvatar extends StatelessWidget {
       return Container(
         width: size,
         height: size,
-        color: colorScheme.primaryContainer,
+        color: colorScheme.secondaryContainer,
         alignment: Alignment.center,
         child: Text(
           _initials,
           maxLines: 1,
           style: TextStyle(
-            color: colorScheme.onPrimaryContainer,
+            color: colorScheme.onSecondaryContainer,
             fontWeight: FontWeight.w600,
             fontSize: radius * 0.72,
           ),

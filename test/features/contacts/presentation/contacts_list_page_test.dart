@@ -126,7 +126,6 @@ void main() {
       expect(find.byKey(const ValueKey('contact-section-B')), findsOneWidget);
       expect(find.byKey(const ValueKey('contact-section-C')), findsOneWidget);
       expect(find.byKey(const ValueKey('contact-section-É')), findsOneWidget);
-      expect(find.byKey(const ValueKey('contact-section-#')), findsOneWidget);
       expect(
         find.byWidgetPredicate(
           (widget) =>
@@ -134,12 +133,17 @@ void main() {
         ),
         findsOneWidget,
       );
+      await tester.drag(find.byType(ListView), const Offset(0, -1200));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('contact-section-#')), findsOneWidget);
 
       await tester.tap(find.byTooltip('Sort contacts'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Name Z–A'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('contact-section-C')), findsOneWidget);
+      await tester.drag(find.byType(ListView), const Offset(0, -1200));
+      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('contact-section-A')), findsOneWidget);
       expect(find.byKey(const ValueKey('contact-section-#')), findsOneWidget);
 

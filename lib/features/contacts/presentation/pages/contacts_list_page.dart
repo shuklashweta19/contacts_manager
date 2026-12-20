@@ -328,6 +328,7 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
                     key: ValueKey('contact-section-$label'),
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       color: Theme.of(context).colorScheme.primary,
+                      fontSize: 18,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -512,18 +513,22 @@ class _PendingSyncStrip extends StatelessWidget {
     final label = count == 1 ? '1 change pending' : '$count changes pending';
 
     return Material(
-      color: colorScheme.surfaceContainerHighest,
+      color: colorScheme.tertiaryContainer,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         child: Row(
           children: [
-            Icon(Icons.schedule, size: 16, color: colorScheme.onSurfaceVariant),
+            Icon(
+              Icons.schedule,
+              size: 16,
+              color: colorScheme.onTertiaryContainer,
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 label,
                 style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: colorScheme.onSurfaceVariant),
+                    ?.copyWith(color: colorScheme.onTertiaryContainer),
               ),
             ),
           ],
@@ -550,7 +555,7 @@ class _RefreshErrorBanner extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Material(
-        color: colorScheme.secondaryContainer,
+        color: colorScheme.tertiaryContainer,
         borderRadius: BorderRadius.circular(8),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -559,7 +564,7 @@ class _RefreshErrorBanner extends StatelessWidget {
               Expanded(
                 child: Text(
                   failure.message,
-                  style: TextStyle(color: colorScheme.onSecondaryContainer),
+                  style: TextStyle(color: colorScheme.onTertiaryContainer),
                 ),
               ),
               TextButton(onPressed: onRetry, child: const Text('Retry')),
