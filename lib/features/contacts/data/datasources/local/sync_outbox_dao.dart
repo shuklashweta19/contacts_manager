@@ -14,6 +14,11 @@ class SyncOutboxDao extends DatabaseAccessor<AppDatabase>
     return into(syncOutbox).insert(entry);
   }
 
+  Future<SyncOutboxRow?> getById(String id) {
+    return (select(syncOutbox)..where((tbl) => tbl.id.equals(id)))
+        .getSingleOrNull();
+  }
+
   Future<List<SyncOutboxRow>> getAllOrdered() {
     return (select(syncOutbox)
           ..orderBy([(tbl) => OrderingTerm.asc(tbl.createdAt)]))

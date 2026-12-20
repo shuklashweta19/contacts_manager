@@ -154,15 +154,7 @@ class SyncEngine {
     }
 
     final created = (result as Success<ContactDto>).value;
-    await _contactsDao.updateContact(
-      op.contactLocalId,
-      ContactsCompanion(
-        remoteId:
-            created.remoteId != null ? Value(created.remoteId) : const Value.absent(),
-        syncStatus: const Value(SyncStatus.synced),
-      ),
-    );
-    await _outboxDao.deleteById(op.id);
+    await _completeCreateOrUpdate(op, remoteId: created.remoteId);
     return _OpOutcome.continueNext;
   }
 
@@ -186,21 +178,13 @@ class SyncEngine {
       // Assumption: DummyJSON does not persist locally created users, so HTTP 404
       // on update is treated as a successful sync to avoid retrying forever.
       if (failure is ServerFailure && failure.statusCode == 404) {
-        await _contactsDao.updateContact(
-          op.contactLocalId,
-          const ContactsCompanion(syncStatus: Value(SyncStatus.synced)),
-        );
-        await _outboxDao.deleteById(op.id);
+        await _completeCreateOrUpdate(op);
         return _OpOutcome.continueNext;
       }
       return _handleFailure(op, failure);
     }
 
-    await _contactsDao.updateContact(
-      op.contactLocalId,
-      const ContactsCompanion(syncStatus: Value(SyncStatus.synced)),
-    );
-    await _outboxDao.deleteById(op.id);
+    await _completeCreateOrUpdate(op);
     return _OpOutcome.continueNext;
   }
 
@@ -210,7 +194,7 @@ class SyncEngine {
   ) async {
     final remoteId = _extractRemoteId(payload);
     if (remoteId == null) {
-      await _outboxDao.deleteById(op.id);
+      await _completeDelete(op);
       return _OpOutcome.continueNext;
     }
 
@@ -220,14 +204,45 @@ class SyncEngine {
       // Assumption: DummyJSON does not persist locally created users, so HTTP 404
       // on delete is treated as a successful sync.
       if (failure is ServerFailure && failure.statusCode == 404) {
-        await _outboxDao.deleteById(op.id);
+        await _completeDelete(op);
         return _OpOutcome.continueNext;
       }
       return _handleFailure(op, failure);
     }
 
-    await _outboxDao.deleteById(op.id);
+    await _completeDelete(op);
     return _OpOutcome.continueNext;
+  }
+
+  Future<void> _completeCreateOrUpdate(
+    SyncOutboxRow sentOp, {
+    int? remoteId,
+  }) async {
+    // Re-read the op after the remote call returns. If the user edited the
+    // contact while the request was in flight, coalescing updated the payload
+    // in place—do not delete the op or mark the contact synced, so the next
+    // flush sends the newer data.
+    final current = await _outboxDao.getById(sentOp.id);
+    if (current == null || current.payload != sentOp.payload) {
+      return;
+    }
+
+    await _contactsDao.updateContact(
+      sentOp.contactLocalId,
+      ContactsCompanion(
+        remoteId: remoteId != null ? Value(remoteId) : const Value.absent(),
+        syncStatus: const Value(SyncStatus.synced),
+      ),
+    );
+    await _outboxDao.deleteById(sentOp.id);
+  }
+
+  Future<void> _completeDelete(SyncOutboxRow sentOp) async {
+    final current = await _outboxDao.getById(sentOp.id);
+    if (current == null || current.payload != sentOp.payload) {
+      return;
+    }
+    await _outboxDao.deleteById(sentOp.id);
   }
 
   Future<_OpOutcome> _handleFailure(SyncOutboxRow op, Failure failure) async {
